@@ -4,7 +4,9 @@ import Photo from '~/components/Photo.astro';
 import TownMap from '~/components/TownMap.astro';
 import { content } from '~/content';
 import { property } from '~/data/property';
+import { parking } from '~/data/travel';
 import { url, type Lang } from '~/lib/i18n';
+import { toPoint } from '~/lib/travel';
 const { lang } = Astro.props as { lang: Lang };
 const c = content[lang];
 const t = c.info;
@@ -16,7 +18,11 @@ const t = c.info;
 <div class="wrap main">
   <div>
     <dl>{t.items.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    <a class="link" href={url('guide', lang)}>{c.home.guideCta}</a>
+    <p class="links">
+      <a class="link" href={toPoint(`${parking.lat},${parking.lng}`)} target="_blank" rel="noopener" data-event="clic_itineraire" data-mode="drive" data-place="parking">{c.common.toParking}<span class="sr-only"> ({c.common.newTab})</span></a>
+      <a class="link" href={url('guide:breakfast', lang)}>{c.guide.pages.breakfast.link}</a>
+      <a class="link" href={url('guide', lang)}>{c.home.guideCta}</a>
+    </p>
   </div>
   <div class="cover"><Photo id="entree" lang={lang} priority sizes="(min-width: 62rem) 36vw, 92vw" /></div>
 </div>
@@ -29,12 +35,13 @@ const t = c.info;
   <div>
     <h2>{c.common.address}</h2>
     <p>{property.name}<br />{property.address.street}<br />{property.address.postalCode} {property.address.city}, {c.common.france}</p>
-  <a class="button" href={property.mapsUrl} target="_blank" rel="noopener" data-event="directions_click">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a>
+  <a class="button" href={property.mapsUrl} target="_blank" rel="noopener" data-event="clic_itineraire">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a>
   </div>
 </div>
 <BookingBand lang={lang} />
 <style>
   .main { display: grid; gap: 2.5rem; }
+  .links { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
   dl div { padding-block: 1.35rem; border-top: 1px solid var(--beige); display: grid; gap: 0.25rem 2rem; }
   dt { font: 500 1.6rem/1.2 var(--serif); }
   .cover { aspect-ratio: 4 / 5; }

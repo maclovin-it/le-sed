@@ -9,7 +9,7 @@ const { lang } = Astro.props as { lang: Lang };
 const c = content[lang];
 const t = c.rooms;
 const table = compare(rooms, lang);
-const shared = ['wifi', 'parking']; // communs aux quatre chambres : dits une fois, en introduction
+const shared = ['wifi', 'parking', 'floor']; // communs aux quatre chambres : dits une fois, en introduction
 ---
 <div class="wrap page-head">
   <h1>{t.h1}</h1>
@@ -17,6 +17,11 @@ const shared = ['wifi', 'parking']; // communs aux quatre chambres : dits une fo
 </div>
 <section class="wrap compare">
   <h2>{t.compareTitle}</h2>
+  <ul class="tiles">
+    {rooms.map((r, i) => (
+      <li><a href={`#${r.slug}`}><span class="cover"><Photo id={r.cover} lang={lang} priority={i === 0} sizes="(min-width: 62rem) 33vw, 72vw" /></span><strong>{r.name}</strong><span class="soft">{c.room[r.slug].short}{r.surface.value && `, ${r.surface.value}\u00a0m²`}</span></a></li>
+    ))}
+  </ul>
   <table>
     <thead><tr><th scope="col">{t.compareRoom}</th>{table.columns.map((f) => <th scope="col">{f.label}</th>)}<th scope="col">{t.highlight}</th></tr></thead>
     <tbody>
@@ -29,11 +34,12 @@ const shared = ['wifi', 'parking']; // communs aux quatre chambres : dits une fo
       ))}
     </tbody>
   </table>
+  <p class="stairs">{c.room.stairs}</p>
 </section>
 <div class="wrap list">
-  {rooms.map((r, i) => (
+  {rooms.map((r) => (
     <article id={r.slug}>
-      <div class="cover"><Photo id={r.cover} lang={lang} priority={i === 0} sizes={r.slug === 'padere' ? '(min-width: 62rem) 55vw, 100vw' : '(min-width: 62rem) 65vw, 115vw'} /></div>
+      <div class="cover"><Photo id={r.cover} lang={lang} sizes={r.slug === 'padere' ? '(min-width: 62rem) 55vw, 100vw' : '(min-width: 62rem) 65vw, 115vw'} /></div>
       <div class="text">
         <h2>{r.name}</h2>
         <p class="lead">{c.room[r.slug].teaser}</p>
@@ -62,6 +68,13 @@ const shared = ['wifi', 'parking']; // communs aux quatre chambres : dits une fo
   .page-head h1 { max-width: 18ch; }
   .compare { padding-bottom: clamp(3rem, 6vw, 5.5rem); }
   .compare h2 { font-size: clamp(1.8rem, 2.6vw, 2.4rem); margin-bottom: 1rem; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 0.9rem; margin-bottom: 2rem; }
+  .tiles a { display: grid; text-decoration: none; }
+  .tiles .cover { aspect-ratio: 4 / 3; }
+  .tiles strong { font: 500 1.6rem/1.2 var(--serif); margin-top: 0.5rem; text-decoration: underline; text-decoration-color: var(--clay); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+  .tiles .soft { font-size: 0.9375rem; line-height: 1.4; }
+  .stairs { margin-top: 1.25rem; max-width: 46rem; }
+  @media (min-width: 62rem) { .tiles { grid-template-columns: repeat(4, 1fr); } }
   table { width: 100%; border-collapse: collapse; line-height: 1.4; }
   th, td { text-align: left; vertical-align: baseline; padding: 0.9rem 1.5rem 0.9rem 0; border-bottom: 1px solid var(--beige); font-weight: 400; }
   thead th { font-size: 0.9375rem; color: var(--ink-soft); }

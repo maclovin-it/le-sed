@@ -1,4 +1,4 @@
-import { unconfirmed } from './fact';
+import { unconfirmed, type Fact } from './fact';
 import type { Platform } from './bookingLinks';
 import type { Lang } from '~/lib/i18n';
 
@@ -23,14 +23,20 @@ export interface Review {
 }
 
 /**
- * Conditions de reprise des avis, à valider avant l'ouverture.
- * Tant que ce fait reste à `null`, le mode INDEXABLE=true refuse de construire le site.
+ * Droit de reprendre les avis et la note de chaque plateforme. Règle unique, appliquée ici et nulle part ailleurs :
+ * - préproduction et site non indexé : tout est montré, pour que le propriétaire juge le rendu ;
+ * - site indexable : seules les plateformes passées à `fact(true, …)` restent. Sans aucune, le bandeau disparaît.
+ * REVIEWS=off retire tous les avis, partout, sans toucher au code.
  */
-export const reuseCleared = unconfirmed<boolean>('À confirmer');
+export const reuseCleared: Record<ReviewSource, Fact<boolean>> = {
+  booking: unconfirmed('Accord de reprise à obtenir'),
+  airbnb: unconfirmed('Accord de reprise à obtenir'),
+  google: unconfirmed('Conditions de reprise à vérifier'),
+};
 
 /** Notes globales affichées par les plateformes. À relever de temps en temps, avec la date ci-dessous. */
 export const ratingsChecked = '2026-12-27';
-export const ratings: { source: ReviewSource; value: number; count: number }[] = [
+const allRatings: { source: ReviewSource; value: number; count: number }[] = [
   { source: 'booking', value: 8.8, count: 86 },
   { source: 'airbnb', value: 4.5, count: 12 },
   { source: 'google', value: 5, count: 3 },
@@ -54,4 +60,10 @@ const all: Review[] = [
 ];
 
 /** Sélection à partir de 4 étoiles sur 5 (8 sur 10) ; la page indique qu'il s'agit d'une sélection. */
-export const reviews = all.filter((r) => r.rating / scale[r.source] >= 0.8);
+export const publishedReviews = ({ indexable, off }: { indexable: boolean; off: boolean }) => {
+  const allowed = (source: ReviewSource) => !off && (!indexable || reuseCleared[source].value === true);
+  return {
+    reviews: all.filter((r) => r.rating / scale[r.source] >= 0.8 && allowed(r.source)),
+    ratings: allRatings.filter((r) => allowed(r.source)),
+  };
+};

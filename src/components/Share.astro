@@ -1,0 +1,37 @@
+---
+/** Partage natif du téléphone, sinon copie du lien. Aucun bouton de réseau social, aucun script tiers. */
+import { content } from '~/content';
+import type { Lang } from '~/lib/i18n';
+interface Props { lang: Lang; title: string; event: 'partage_carnet' | 'partage_livret' }
+const { lang, title, event } = Astro.props;
+const t = content[lang].share;
+---
+<div class="share" data-title={title} data-mesure={event} data-copied={t.copied} data-failed={t.failed} hidden>
+  <button type="button" data-do="share">{t.share}</button>
+  <button type="button" data-do="copy">{t.copy}</button>
+  <span role="status"></span>
+</div>
+<script>
+  import { measure } from '~/lib/measure';
+  document.querySelectorAll<HTMLElement>('.share').forEach((box) => {
+    const { title, mesure, copied, failed } = box.dataset;
+    const status = box.querySelector('[role=status]')!;
+    const share = box.querySelector<HTMLElement>('[data-do=share]')!;
+    const url = location.origin + location.pathname;
+    box.hidden = false;
+    share.hidden = !navigator.share;
+    share.addEventListener('click', async () => {
+      try { await navigator.share({ title, url }); measure(mesure!); } catch { /* Partage annulé par la personne. */ }
+    });
+    box.querySelector('[data-do=copy]')!.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(url); status.textContent = copied!; measure(mesure!); }
+      catch { status.textContent = `${failed} ${url}`; }
+    });
+  });
+</script>
+<style>
+  .share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 1.5rem; font-size: 0.9375rem; }
+  .share[hidden], [hidden] { display: none; }
+  button { font: 500 0.9375rem/1.25 var(--sans); color: var(--ink); background: none; border: 1px solid var(--olive); padding: 0.7rem 1.1rem; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+  button:hover { background: var(--olive); color: var(--ivory); }
+</style>

@@ -18,8 +18,8 @@ const platforms = (Object.keys(bookingLinks) as Platform[]).flatMap((id) => {
 <ul class:list={['platforms', { inverse }]} data-cta>
   {platforms.map((p) => (
     <li>
-      <a class="button" href={p.href} target="_blank" rel="noopener" data-event="booking_click" data-platform={p.id} data-room={room} data-links={JSON.stringify(p.all)}>
-        {t.bookOn} {p.label}<span class="sr-only"> ({t.newTab})</span>
+      <a class="button" href={p.href} target="_blank" rel="noopener" data-event={`clic_${p.id}`} data-platform={p.id} data-label={p.label} data-room={room} data-links={JSON.stringify(p.all)}>
+        <span class="label">{content[lang].booking.open.replace('%', p.label)}</span><span class="sr-only"> ({t.newTab})</span>
       </a>
     </li>
   ))}

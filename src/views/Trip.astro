@@ -1,0 +1,71 @@
+---
+/** Itinéraire d'une journée ou d'un week-end : étapes, trajets vérifiés et renvois vers le Carnet. */
+import BookingBand from '~/components/BookingBand.astro';
+import { content, typeset } from '~/content';
+import { getPlace, hasPage } from '~/data/guide';
+import { back, trips, type Trip } from '~/data/trips';
+import { url, type Lang } from '~/lib/i18n';
+import { distance, trip as leg } from '~/lib/travel';
+const { lang, trip } = Astro.props as { lang: Lang; trip: Trip };
+const c = content[lang];
+const t = c.trips;
+const copy = c[trip];
+const steps = trips[trip];
+if (steps.length !== copy.steps.length) throw new Error(`${trip} : ${steps.length} étapes, ${copy.steps.length} textes (${lang}).`);
+const all = [...steps, back[trip]];
+const walked = all.filter((s) => s.mode === 'walk').reduce((n, s) => n + s.from!.metres, 0);
+const driven = all.filter((s) => s.mode === 'drive').reduce((n, s) => n + s.from!.metres, 0);
+const other: Trip = trip === 'day' ? 'weekend' : 'day';
+const card = (id: string) => { const p = getPlace(id); return `${hasPage(p.theme) ? url(`guide:${p.theme}`, lang) : url('guide', lang)}#${id}`; };
+---
+<div class="wrap page-head">
+  <h1>{copy.h1}</h1>
+  <p class="lead">{copy.intro}</p>
+  <p class="sum">{trip === 'day' ? t.walked.replace('%', distance(walked, lang)) : t.driven.replace('%', distance(driven, lang))}</p>
+</div>
+<div class="wrap body">
+  <ol>
+    {copy.steps.map(([when, title, text], i) => {
+      const s = steps[i]!;
+      return (
+        <li>
+          {s.from && <p class="leg">{leg(s.from, s.mode!, lang)}</p>}
+          <p class="when">{when}</p>
+          <h2>{title}</h2>
+          <p>{text}</p>
+          {s.place && <p><a class="link" href={card(s.place)}>{t.card}<span class="sr-only"> : {typeset(getPlace(s.place).name[lang], lang)}</span></a></p>}
+        </li>
+      );
+    })}
+    <li class="end"><p class="leg">{t.back}, {leg(back[trip].from!, back[trip].mode!, lang)}</p></li>
+  </ol>
+  <aside>
+    <h2>{t.season}</h2>
+    <ul>{copy.season.map((s) => <li>{s}</li>)}</ul>
+    <h2>{t.eat}</h2>
+    <p><a href={url('guide:table', lang)}>{c.guide.pages.table.link}</a><br /><a href={url('guide:breakfast', lang)}>{c.guide.pages.breakfast.link}</a></p>
+    <h2>{t.also}</h2>
+    <p><a href={url(other, lang)}>{c[other].link}</a><br /><a href={url('nerac', lang)}>{c.guide.moreCta}</a></p>
+    <p class="caption">{c.guide.note}</p>
+  </aside>
+</div>
+<BookingBand lang={lang} />
+<style>
+  .page-head { padding-bottom: 2rem; }
+  .page-head h1 { max-width: 20ch; }
+  .sum { margin-top: 1rem; font-weight: 500; }
+  .body { display: grid; gap: 3rem; padding-bottom: var(--space); }
+  ol > li { padding-bottom: 2rem; padding-left: 1.5rem; border-left: 2px solid var(--beige); display: grid; gap: 0.5rem; max-width: 42rem; }
+  .leg { margin-left: -1.5rem; padding: 0.5rem 0 0.9rem 1.5rem; font-size: 0.9375rem; color: var(--ink-soft); position: relative; }
+  .leg::before { content: ''; position: absolute; left: -6px; top: 0.95rem; width: 10px; height: 10px; background: var(--clay); border-radius: 50%; }
+  .when { font-size: 0.9375rem; font-weight: 500; color: var(--clay-text); }
+  h2 { font-size: clamp(1.65rem, 2.2vw, 2.1rem); line-height: 1.15; }
+  .end { border-color: transparent; padding-bottom: 0; }
+  aside { background: #efe8da; padding: clamp(1.4rem, 3vw, 2.25rem); align-self: start; }
+  aside h2 { font-size: 1.6rem; }
+  aside h2:not(:first-child) { margin-top: 1.75rem; }
+  aside p, aside ul { margin-top: 0.6rem; }
+  aside li + li { margin-top: 0.6rem; }
+  aside a { display: inline-block; padding-block: 0.35rem; }
+  @media (min-width: 62rem) { .body { grid-template-columns: 7fr 4fr; column-gap: clamp(3rem, 6vw, 6rem); } }
+</style>

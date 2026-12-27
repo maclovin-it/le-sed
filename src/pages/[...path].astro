@@ -14,6 +14,7 @@ import Contact from '~/views/Contact.astro';
 import Guide from '~/views/Guide.astro';
 import GuideTheme from '~/views/GuideTheme.astro';
 import Legal from '~/views/Legal.astro';
+import Trip from '~/views/Trip.astro';
 import Welcome from '~/views/Welcome.astro';
 import type { PageTheme } from '~/data/guide';
 
@@ -35,5 +36,5 @@ const views = { home: Home, rooms: Rooms, nerac: Nerac, info: Info, guide: Guide
 const View = slug || theme ? null : views[page as keyof typeof views];
 ---
 <Base lang={lang} page={page} title={meta.title} description={meta.description}>
-  {slug ? <Room lang={lang} slug={slug} /> : theme ? <GuideTheme lang={lang} theme={theme} /> : page === 'legal' || page === 'privacy' ? <Legal lang={lang} kind={page} /> : View && <View lang={lang} />}
+  {slug ? <Room lang={lang} slug={slug} /> : theme ? <GuideTheme lang={lang} theme={theme} /> : page === 'day' || page === 'weekend' ? <Trip lang={lang} trip={page} /> : page === 'legal' || page === 'privacy' ? <Legal lang={lang} kind={page} /> : View && <View lang={lang} />}
 </Base>

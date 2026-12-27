@@ -1,0 +1,144 @@
+---
+/**
+ * Carte du Carnet : deux fonds dessinés à l'avance (scripts/prepare-map.mjs), repères en HTML.
+ * Aucun service tiers, aucune clé, aucune géolocalisation. Sans JavaScript, chaque repère mène à sa fiche dans la liste.
+ */
+import { content, typeset } from '~/content';
+import { activeThemes, published } from '~/data/guide';
+import { parking, start, travel } from '~/data/travel';
+import type { Lang } from '~/lib/i18n';
+import { position, size, type Sheet } from '~/lib/mapPosition';
+import { trip } from '~/lib/travel';
+import PlaceActions from './PlaceActions.astro';
+const { lang } = Astro.props as { lang: Lang };
+const { guideMap: t, guide, common } = content[lang];
+
+const pins = published.flatMap((p, i) => {
+  const way = travel[p.id];
+  if (!way || way.best === 'here') return [];
+  const sheet: Sheet = way.best === 'drive' ? 'albret' : 'town';
+  const at = position(sheet, way);
+  if (!at) throw new Error(`Lieu hors de la carte : ${p.id}`);
+  return [{ p, n: i + 1, sheet, at, line: trip(way[way.best]!, way.best, lang) }];
+});
+const sheets: Sheet[] = ['town', 'albret'];
+const themes = activeThemes.filter((id) => pins.some((x) => x.p.theme === id && x.sheet === 'town'));
+const home = published.find((p) => travel[p.id]?.best === 'here');
+---
+<section class="carte" aria-labelledby="carte-titre">
+  <div class="head">
+    <h2 id="carte-titre">{t.title}</h2>
+    <p>{t.intro}</p>
+    <div class="tools" hidden>
+      <div class="row" role="group" aria-label={t.views}>
+        {sheets.map((s, i) => <button type="button" data-sheet={s} aria-pressed={i === 0 ? 'true' : 'false'}>{t.sheets[s]}</button>)}
+      </div>
+      <div class="row filters" role="group" aria-label={t.filters}>
+        {themes.map((id) => <button type="button" data-filter={id} aria-pressed="true">{guide.themes[id].title}</button>)}
+      </div>
+    </div>
+  </div>
+  {sheets.map((s) => (
+    <div class="view" data-view={s}>
+      <h3>{t.sheets[s]}</h3>
+      <div class="scroll" tabindex="0" role="group" aria-label={t.alt[s]}>
+        <div class="sheet" style={`aspect-ratio:${size(s).width}/${size(s).height}`}>
+          <img src={s === 'town' ? '/carte-nerac.svg' : '/carte-albret.svg'} width={size(s).width} height={size(s).height} alt="" loading="lazy" decoding="async" />
+          <span class="sed" style={`left:${position(s, start)!.x}%;top:${position(s, start)!.y}%`}><b>Le Sed’</b></span>
+          {s === 'town' && <span class="park" style={`left:${position(s, parking)!.x}%;top:${position(s, parking)!.y}%`}><abbr title={t.parking}>P</abbr></span>}
+          {pins.filter((x) => x.sheet === s).map(({ p, n, at }) => (
+            <a class="pin" href={`#${p.id}`} style={`left:${at.x}%;top:${at.y}%`} data-pin={p.id} data-theme={p.theme} aria-label={`${n}. ${p.name[lang]}`}>{n}</a>
+          ))}
+          {s === 'albret' && pins.filter((x) => x.sheet === s).map(({ p, at }) => <span class="town" aria-hidden="true" style={`left:${at.x}%;top:${at.y}%`}>{p.name[lang]}</span>)}
+        </div>
+      </div>
+    </div>
+  ))}
+  <div class="panel" aria-live="polite" hidden>
+    <p class="empty">{t.empty}{home && ` ${t.here.replace('%', home.name[lang])}`}</p>
+    {pins.map(({ p, n, line }) => (
+      <div data-card={p.id} hidden>
+        <p class="name">{n}. {typeset(p.name[lang], lang)}</p>
+        {p.category && <p class="kind">{typeset(p.category[lang], lang)}</p>}
+        <p class="time">{line}</p>
+        <p class="soft">{p.address[lang]}</p>
+        <PlaceActions place={p} lang={lang} more={false} />
+        <p><a class="link" href={`#${p.id}`}>{t.read}<span class="sr-only"> : {p.name[lang]}</span></a></p>
+      </div>
+    ))}
+  </div>
+  <p class="caption"><a href="https://geoservices.ign.fr/bdtopo" target="_blank" rel="noopener">{t.credit}<span class="sr-only"> ({common.newTab})</span></a></p>
+</section>
+<script>
+  document.querySelectorAll<HTMLElement>('.carte').forEach((map) => {
+    const all = <T extends HTMLElement>(q: string) => [...map.querySelectorAll<T>(q)];
+    const press = (b: HTMLElement, on: boolean) => b.setAttribute('aria-pressed', String(on));
+    const tools = map.querySelector<HTMLElement>('.tools')!;
+    const pins = all<HTMLAnchorElement>('.pin');
+    const select = (id: string | null) => {
+      pins.forEach((p) => (p.dataset.pin === id ? p.setAttribute('aria-current', 'true') : p.removeAttribute('aria-current')));
+      all('[data-card]').forEach((c) => (c.hidden = c.dataset.card !== id));
+      map.querySelector<HTMLElement>('.empty')!.hidden = id !== null;
+    };
+    const show = (sheet: string) => {
+      all('[data-sheet]').forEach((b) => press(b, b.dataset.sheet === sheet));
+      all('.view').forEach((v) => (v.hidden = v.dataset.view !== sheet));
+      map.querySelector<HTMLElement>('.filters')!.hidden = sheet !== 'town';
+      const box = map.querySelector<HTMLElement>(`[data-view=${sheet}] .scroll`)!;
+      const sed = box.querySelector<HTMLElement>('.sed')!;
+      box.scrollTo(sed.offsetLeft - box.clientWidth * 0.55, sed.offsetTop - box.clientHeight / 2);
+      select(null);
+    };
+    map.classList.add('live');
+    tools.hidden = false;
+    map.querySelector<HTMLElement>('.panel')!.hidden = false;
+    all('[data-sheet]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sheet!)));
+    all('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+      press(b, b.getAttribute('aria-pressed') !== 'true');
+      const on = new Set(all('[data-filter][aria-pressed=true]').map((x) => x.dataset.filter));
+      pins.forEach((p) => { if (p.closest<HTMLElement>('.view')!.dataset.view === 'town') p.hidden = !on.has(p.dataset.theme); });
+      if (map.querySelector('.pin[aria-current][hidden]')) select(null);
+    }));
+    pins.forEach((p) => p.addEventListener('click', (e) => { e.preventDefault(); select(p.dataset.pin!); }));
+    show('town');
+  });
+</script>
+<style>
+  .carte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .head p { margin-top: 0.6rem; max-width: 38rem; }
+  .tools { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  button { font: 500 0.9375rem/1.2 var(--sans); padding: 0.65rem 0.95rem; border: 1px solid var(--olive); background: none; color: var(--ink); cursor: pointer; }
+  button[aria-pressed='true'] { background: var(--olive); color: var(--ivory); }
+  .filters button { border-color: var(--beige); padding: 0.5rem 0.8rem; }
+  .filters button[aria-pressed='true'] { background: #efe8da; color: var(--ink); border-color: #857e6c; }
+  [hidden] { display: none !important; }
+  h3 { font: 500 1rem/1.4 var(--sans); margin-bottom: 0.5rem; }
+  .live h3 { display: none; }
+  .scroll { overflow: auto; max-height: min(30rem, 72svh); background: #f1ebdd; position: relative; }
+  .scroll:focus-visible { outline-offset: -2px; }
+  .sheet { position: relative; width: 40rem; }
+  .sheet img { width: 100%; height: 100%; }
+  .pin, .sed, .park, .town { position: absolute; transform: translate(-50%, -50%); line-height: 1; }
+  .pin { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; background: var(--olive-deep); color: var(--ivory); border: 2px solid var(--ivory); border-radius: 50%; font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+  .pin:hover, .pin[aria-current] { background: var(--clay-text); z-index: 3; }
+  .pin[aria-current] { width: 2.25rem; height: 2.25rem; }
+  .sed { width: 1rem; height: 1rem; background: var(--clay); border: 2px solid var(--ivory); border-radius: 50%; z-index: 2; }
+  .sed b { position: absolute; left: 1.15rem; top: -0.35rem; font: 700 1.5rem/1 var(--serif); white-space: nowrap; background: var(--ivory); padding: 0.05rem 0.35rem 0.1rem; }
+  .park { transform: translate(-50%, -85%); padding: 0.25rem 0.4rem; background: #34525c; color: #fff; font-size: 0.875rem; font-weight: 600; }
+  .park abbr { text-decoration: none; }
+  .town { transform: translate(1.1rem, -50%); font-weight: 500; font-size: 0.9375rem; white-space: nowrap; background: var(--ivory); padding: 0.15rem 0.35rem; }
+  .panel { padding: 1.25rem 1.4rem; background: #efe8da; align-self: start; font-size: 0.9375rem; }
+  .name { font: 500 1.6rem/1.15 var(--serif); }
+  .kind { font-weight: 500; color: var(--clay-text); margin-block: 0.3rem 0.5rem; }
+  .time { font-weight: 500; }
+  .caption { margin: 0; }
+  @media (max-width: 61.99rem) { .live .panel { order: 1; } .caption { order: 2; } .view[data-view='albret'] .sheet { width: 34rem; } }
+  @media (min-width: 62rem) {
+    .carte.live { grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 1.5rem; }
+    .head, .caption { grid-column: 1 / -1; }
+    .scroll { max-height: 46rem; }
+    .sheet { width: 100%; min-width: 48rem; }
+    .view[data-view='albret'] .sheet { min-width: 0; width: 34rem; margin-inline: auto; }
+  }
+</style>

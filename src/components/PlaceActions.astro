@@ -1,0 +1,36 @@
+---
+/** Itinéraire, téléphone et site d'un lieu. `both` : propose aussi l'autre mode de déplacement. */
+import { content } from '~/content';
+import type { Place } from '~/data/guide';
+import { travel } from '~/data/travel';
+import type { Lang } from '~/lib/i18n';
+import { fromSed } from '~/lib/travel';
+interface Props { place: Place; lang: Lang; both?: boolean; more?: boolean }
+const { place: p, lang, both = false, more = true } = Astro.props;
+const { guide: t, common } = content[lang];
+const way = travel[p.id];
+const best = way ? way.best : p.theme === 'beyond' ? 'drive' : 'walk';
+const other = way && best === 'walk' && way.drive ? 'drive' : null;
+const tab = `(${common.newTab})`;
+const data = { 'data-place': p.id, 'data-theme': p.theme };
+---
+<p class="actions">
+  {best !== 'here' && <a class="go" href={fromSed(p.maps, best)} target="_blank" rel="noopener" data-event="clic_itineraire" data-mode={best} {...data}>{t.go}<span class="sr-only"> : {p.name[lang]} {tab}</span></a>}
+  {p.phone && <a class="call" href={`tel:${p.phone.e164}`} data-event="clic_telephone" {...data}><span class="tap">{common.call}<span class="sr-only"> {p.name[lang]}</span></span><span class="number">{lang === 'fr' ? p.phone.fr : p.phone.intl}</span></a>}
+  {both && other && <a href={fromSed(p.maps, other)} target="_blank" rel="noopener" data-event="clic_itineraire" data-mode={other} {...data}>{t.goBy[other]}<span class="sr-only"> : {p.name[lang]} {tab}</span></a>}
+  {more && p.link && <a href={p.link.href[lang]} target="_blank" rel="noopener">{t[p.link.kind]}<span class="sr-only"> : {p.name[lang]} {tab}</span></a>}
+</p>
+<style>
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-top: 0.75rem; }
+  a { padding-block: 0.6rem; }
+  .go, .call { padding: 0.6rem 1.1rem; border: 1px solid var(--olive); font-weight: 500; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
+  .go:hover, .call:hover { background: var(--olive); color: var(--ivory); }
+  .number { display: none; }
+  /* Ordinateur : le numéro se lit ; téléphone : un bouton « Appeler ». */
+  @media (min-width: 48rem) {
+    .tap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .number { display: inline; font-variant-numeric: lining-nums; white-space: nowrap; }
+    .call { padding-inline: 0; border-color: transparent; font-weight: 400; text-decoration: underline; }
+    .call:hover { background: none; color: var(--clay-text); }
+  }
+</style>

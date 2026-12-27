@@ -1,18 +1,31 @@
 ---
 import { content, typeset } from '~/content';
-import { activeThemes, directionsUrl, places } from '~/data/guide';
+import PlaceActions from '~/components/PlaceActions.astro';
+import Share from '~/components/Share.astro';
+import { activeThemes, places } from '~/data/guide';
 import { property } from '~/data/property';
+import { parking, travel } from '~/data/travel';
 import { url, type Lang } from '~/lib/i18n';
+import { toPoint, toSed, trip } from '~/lib/travel';
 const { lang } = Astro.props as { lang: Lang };
 const c = content[lang];
 const t = c.welcome;
 const { address: a, phone } = property;
 const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
 // Renvois vers le Carnet, sans en recopier les textes.
+const line = (id: string) => {
+  const w = travel[id];
+  return !w ? null : w.best === 'here' ? c.guide.here : trip(w[w.best]!, w.best, lang);
+};
 ---
 <div class="wrap page-head">
   <h1>{t.h1}</h1>
   <p class="lead">{t.intro}</p>
+  <p class="quick">
+    <a class="button" href={toSed} target="_blank" rel="noopener" data-event="clic_itineraire" data-mode="drive" data-place="le-sed">{t.toSed}<span class="sr-only"> ({c.common.newTab})</span></a>
+    <a class="button ghost" href={toPoint(`${parking.lat},${parking.lng}`)} target="_blank" rel="noopener" data-event="clic_itineraire" data-mode="drive" data-place="parking">{c.common.toParking}<span class="sr-only"> ({c.common.newTab})</span></a>
+  </p>
+  <p class="soft where">{property.name}, {a.street}, {a.postalCode} {a.city}</p>
 </div>
 <div class="wrap grid">
   <dl>{t.items.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -20,10 +33,9 @@ const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
     <h2>{t.helpTitle}</h2>
     <p>{t.helpText}</p>
     <p class="actions">
-      <a class="button" href={`tel:${phone.e164}`} data-event="phone_click">{c.common.call} {phoneLabel}</a>
-      <a class="button ghost" href={property.mapsUrl} target="_blank" rel="noopener" data-event="directions_click">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a>
+      <a class="button" href={`tel:${phone.e164}`} data-event="clic_telephone">{c.common.call} {phoneLabel}</a>
     </p>
-    <p class="soft">{property.name}, {a.street}, {a.postalCode} {a.city}</p>
+    <Share lang={lang} title={t.h1} event="partage_livret" />
   </section>
 </div>
 <section class="wrap guide">
@@ -35,8 +47,9 @@ const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
         <ul>
           {places(id).map((p) => (
             <li>
-              <span>{typeset(p.name[lang], lang)}{p.travel && <small>{c.guide[p.travel.mode].replace('%', String(p.travel.minutes))}</small>}</span>
-              <a href={directionsUrl(p)} target="_blank" rel="noopener" data-event="directions_click" data-place={p.id}>{c.guide.go}<span class="sr-only"> : {p.name[lang]} ({c.common.newTab})</span></a>
+              <p class="place">{typeset(p.name[lang], lang)}</p>
+              <p class="soft">{[p.category?.[lang], line(p.id)].filter(Boolean).join(' · ')}</p>
+              <PlaceActions place={p} lang={lang} more={false} />
             </li>
           ))}
         </ul>
@@ -58,10 +71,12 @@ const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
   .guide { padding-block: clamp(3rem, 6vw, 5rem) var(--space); }
   .themes { display: grid; gap: 2rem 4rem; margin-block: 1.5rem 2.25rem; }
   h3 a { text-decoration-color: var(--clay); }
-  li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-top: 1px solid var(--beige); }
+  .quick { display: grid; gap: 0.75rem; margin-top: 1.5rem; }
+  .where { margin-top: 1rem; }
   .themes ul { margin-top: 0.75rem; }
-  small { display: block; font-size: 0.875rem; color: var(--ink-soft); }
-  li span { padding-block: 0.6rem; line-height: 1.35; }
-  li a { padding-block: 0.9rem; font-weight: 500; white-space: nowrap; }
+  li { border-top: 1px solid var(--beige); padding-block: 1rem; }
+  .place { font-weight: 500; line-height: 1.35; }
+  li .soft { font-size: 0.9375rem; }
+  @media (min-width: 40rem) { .quick { display: flex; } }
   @media (min-width: 62rem) { .grid { grid-template-columns: 7fr 5fr; column-gap: clamp(3rem, 7vw, 7rem); } .themes { grid-template-columns: 1fr 1fr; } }
 </style>

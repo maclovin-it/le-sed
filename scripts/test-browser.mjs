@@ -7,13 +7,15 @@ import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const DIST = process.env.DIST ?? 'dist';
+// Mêmes en-têtes qu'en ligne : la politique de sécurité est donc testée elle aussi.
+const headers = Object.fromEntries(JSON.parse(await readFile('vercel.json', 'utf8')).headers.filter((h) => h.source === '/(.*)' && !h.has).flatMap((h) => h.headers.map((x) => [x.key, x.value])));
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.xml': 'text/xml', '.txt': 'text/plain' };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(req.url.split('?')[0]);
   try {
     const file = join(DIST, path.endsWith('/') ? `${path}index.html` : path);
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }).end(body);
+    res.writeHead(200, { ...headers, 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }).end(body);
   } catch { res.writeHead(404, { 'Content-Type': types['.html'] }).end(await readFile(join(DIST, '404.html'))); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -22,6 +24,8 @@ const urls = (await readdir(DIST, { recursive: true })).filter((f) => f.endsWith
 const browser = await chromium.launch({ channel: 'chrome' });
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
+// PART=1,3 ne lance que ces parties : elles sont indépendantes et peuvent tourner en parallèle.
+const run = (n) => !process.env.PART || process.env.PART.split(',').includes(String(n));
 let checks = 0;
 const failures = [];
 const check = (name, ok, detail = '') => { checks++; if (!ok) failures.push(`${name} ${detail}`); };
@@ -31,7 +35,7 @@ const overflow = (p) => p.evaluate(() => { scrollTo(9999, 0); const x = scrollX;
 
 // 1. Débordement : toutes les pages, sept largeurs, trois modes.
 const widths = [320, 360, 390, 768, 1024, 1440, 1920];
-await pool([{}, { reducedMotion: 'reduce' }, { javaScriptEnabled: false }], 3, async (mode) => {
+if (run(1)) await pool([{}, { reducedMotion: 'reduce' }, { javaScriptEnabled: false }], 3, async (mode) => {
   const ctx = await browser.newContext(mode);
   await pool(urls, 2, async (u) => {
     const p = await ctx.newPage();
@@ -47,7 +51,7 @@ await pool([{}, { reducedMotion: 'reduce' }, { javaScriptEnabled: false }], 3, a
 });
 
 // 2. Accessibilité (axe, WCAG 2.2 AA) et erreurs de console.
-await pool(urls.flatMap((u) => [390, 1440].map((w) => [u, w])), 4, async ([u, width]) => {
+if (run(2)) await pool(urls.flatMap((u) => [390, 1440].map((w) => [u, w])), 4, async ([u, width]) => {
   const p = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion: 'reduce' });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -66,42 +70,74 @@ const ids = { lys: ['1578844802', '1634193365332746147'], gueyze: ['1578844804',
 const [from, to] = [day(20), day(23)];
 const link = (p, platform) => p.locator(`main form a[data-platform=${platform}]`).first().getAttribute('href').then((h) => new URL(h));
 const fill = async (p, a, d, g) => { await p.fill('main [name=arrival]', a); await p.fill('main [name=departure]', d); if (g) await p.selectOption('main [name=guests]', g); };
+/** `stay` : [arrivée, départ, voyageurs, chambres]. Airbnb reçoit les voyageurs d'une seule chambre. */
 const verify = async (p, label, slug, stay) => {
   const [bk, ab] = [await link(p, 'booking'), await link(p, 'airbnb')];
   check(`${label} Booking chambre`, bk.hash === (slug ? `#room_${ids[slug][0]}` : ''), bk.href);
   check(`${label} Airbnb chambre`, slug ? ab.pathname === `/rooms/${ids[slug][1]}/room-details` && ab.searchParams.get('room_id') === ids[slug][1] : /^\/rooms\/\d+$/.test(ab.pathname), ab.href);
-  const got = [bk, ab].map((u, i) => (i ? ['check_in', 'check_out', 'adults'] : ['checkin', 'checkout', 'group_adults']).map((k) => u.searchParams.get(k)).join());
-  check(`${label} dates`, got.every((g) => g === (stay ?? [null, null, null]).join()), got.join(' / '));
+  const got = (u, keys) => keys.map((k) => u.searchParams.get(k)).join();
+  const [a, d, g, n] = stay ?? [null, null, null, null];
+  check(`${label} Booking dates`, got(bk, ['checkin', 'checkout', 'group_adults', 'no_rooms']) === [a, d, g, stay ? (n ?? '1') : null].join(), bk.href);
+  check(`${label} Airbnb dates`, got(ab, ['check_in', 'check_out', 'adults']) === [a, d, stay ? String(Math.ceil(g / (n ?? 1))) : null].join(), ab.href);
 };
-await pool([['fr', '/chambres/', '/reserver/'], ['en', '/en/rooms/', '/en/book/']], 2, async ([lang, roomsUrl, bookUrl]) => {
+/** Clic sur un lien de plateforme, sans quitter la page : dit si la navigation aurait eu lieu. */
+const wouldOpen = (p) => p.evaluate(() => new Promise((ok) => {
+  const a = document.querySelector('main form a[data-platform=booking]');
+  addEventListener('click', (e) => { const open = !e.defaultPrevented; e.preventDefault(); ok(open); }, { once: true });
+  a.click();
+}));
+const options = (p) => p.locator('main [name=guests] option:not([hidden])').count();
+if (run(3)) await pool([['fr', '/chambres/', '/reserver/'], ['en', '/en/rooms/', '/en/book/']], 2, async ([lang, roomsUrl, bookUrl]) => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+  const label = () => p.locator('main form a[data-platform=booking] .label').innerText();
   for (const slug of Object.keys(ids)) {
     await p.goto(`${B}${roomsUrl}${slug}/`);
     await verify(p, `${lang} ${slug} sans dates`, slug);
+    check(`${lang} ${slug} voyageurs bornés`, (await options(p)) === 2);
     await fill(p, from, to, '1');
     await verify(p, `${lang} ${slug} avec dates`, slug, [from, to, '1']);
   }
   await p.goto(B + bookUrl);
+  const idle = await label();
+  check(`${lang} sans dates, l'annonce s'ouvre`, await wouldOpen(p));
   await fill(p, from, to, '2');
   await verify(p, `${lang} réserver`, null, [from, to, '2']);
+  check(`${lang} bouton de recherche distinct`, (await label()) !== idle, idle);
   check(`${lang} nuits`, /3 (nuits|nights)/.test(await p.locator('main .status').innerText()), await p.locator('main .status').innerText());
-  for (const slug of ['gueyze', 'baron']) { await p.selectOption('main [name=room]', slug); await verify(p, `${lang} réserver ${slug}`, slug, [from, to, '2']); }
+  check(`${lang} dates valides, la plateforme s'ouvre`, await wouldOpen(p));
+  // Groupes : nombre de chambres proposé, modifiable, puis retiré quand une chambre est choisie.
+  check(`${lang} chambres masquées à deux`, !(await p.locator('main .count').isVisible()));
+  for (const [g, n] of [['3', '2'], ['4', '2'], ['5', '3'], ['8', '4']]) { await p.selectOption('main [name=guests]', g); await verify(p, `${lang} groupe de ${g}`, null, [from, to, g, n]); }
+  check(`${lang} conseil groupe`, await p.locator('main .group').isVisible());
+  await p.selectOption('main [name=guests]', '4'); await p.selectOption('main [name=count]', '1');
+  await verify(p, `${lang} groupe dans une chambre`, null, [from, to, '4', '1']);
+  for (const slug of ['gueyze', 'baron']) {
+    await p.selectOption('main [name=room]', slug);
+    await verify(p, `${lang} réserver ${slug}`, slug, [from, to, '2']);
+    check(`${lang} ${slug} limite`, (await options(p)) === 2 && !(await p.locator('main .count').isVisible()));
+  }
   await p.selectOption('main [name=room]', '');
   await verify(p, `${lang} retour à toutes`, null, [from, to, '2']);
-  await p.selectOption('main [name=guests]', '4');
-  check(`${lang} conseil groupe`, await p.locator('main .group').isVisible());
-  await p.fill('main [name=departure]', from);
-  await verify(p, `${lang} départ = arrivée`, null);
-  check(`${lang} message d’ordre`, (await p.locator('main .status').innerText()).length > 10);
-  await p.fill('main [name=departure]', '');
-  await verify(p, `${lang} départ vide`, null);
-  await fill(p, day(-3), day(2));
-  await verify(p, `${lang} date passée`, null);
+  check(`${lang} huit voyageurs`, (await options(p)) === 8);
+  // Dates à corriger : message, champ désigné, et le lien n'ouvre pas une annonce sans dates.
+  const wrong = async (name, field) => {
+    await verify(p, `${lang} ${name}`, null);
+    check(`${lang} ${name} message`, (await p.locator('main .status.error').innerText()).length > 10);
+    check(`${lang} ${name} lien retenu`, !(await wouldOpen(p)));
+    check(`${lang} ${name} champ`, await p.evaluate((f) => document.activeElement.name === f && document.activeElement.getAttribute('aria-invalid') === 'true', field), field);
+  };
+  await p.fill('main [name=departure]', from); await wrong('départ = arrivée', 'departure');
+  await p.fill('main [name=departure]', day(10)); await wrong('départ avant arrivée', 'departure');
+  await p.fill('main [name=departure]', ''); await wrong('départ vide', 'departure');
+  await p.fill('main [name=arrival]', ''); await p.fill('main [name=departure]', to); await wrong('arrivée vide', 'arrival');
+  await fill(p, day(-3), day(2)); await wrong('date passée', 'arrival');
+  await p.fill('main [name=departure]', ''); await p.fill('main [name=arrival]', '');
+  await p.focus('main [name=arrival]'); await p.keyboard.type('12'); await p.focus('main [name=guests]'); await wrong('saisie à moitié faite', 'arrival');
   await p.close();
 });
 
 // 4. Navigation, menus, galerie, langue, barre mobile.
-{
+if (run(4)) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 850 } });
   await p.goto(`${B}/chambres/lys/`);
   await p.keyboard.press('Tab');
@@ -133,20 +169,73 @@ await pool([['fr', '/chambres/', '/reserver/'], ['en', '/en/rooms/', '/en/book/'
   await m.keyboard.press('Escape'); check('menu mobile fermé', !(await m.locator('details.mobile').evaluate((d) => d.open)));
   await m.goto(`${B}/chambres/baron/`);
   check('barre d’une chambre → sa réservation', (await m.locator('.bar').getAttribute('href')) === '#dates');
+  await m.goto(`${B}/`);
+  check('boutons dans le premier écran mobile', await m.evaluate(() => document.querySelector('.hero .actions').getBoundingClientRect().bottom < innerHeight));
+  await m.goto(`${B}/reserver/`);
+  check('« Toutes les chambres » lisible', await m.locator('main [name=room]').evaluate((e) => { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(e).font; const st = getComputedStyle(e); return c.measureText(e.selectedOptions[0].text).width <= e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); }));
+  await m.goto(`${B}/carnet/restaurants/`);
+  check('bouton Appeler sur mobile', await m.locator('#escadron-volant .call .tap').isVisible() && !(await m.locator('#escadron-volant .number').isVisible()));
   await m.close();
 }
 
-// 5. Sans JavaScript ; cookies et requêtes vers des tiers.
-{
+// 5. Carnet : fiches, distances, carte, partage, livret, itinéraires de séjour.
+if (run(5)) await pool([['fr', '/carnet/', '/bienvenue/', '/carnet/nerac-en-une-journee/', '/carnet/week-end-a-nerac/'], ['en', '/en/guide/', '/en/welcome/', '/en/guide/nerac-in-one-day/', '/en/guide/weekend-in-nerac/']], 2, async ([lang, guide, welcome, dayUrl, weekendUrl]) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const p = await ctx.newPage();
+  // Presse-papiers simulé : celui de l'ordinateur n'est ni lu ni remplacé.
+  await p.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }));
+  await p.goto(B + guide);
+  const card = (id) => p.locator(`li#${id}`);
+  const expected = { monteil: /^350\sm · 6\smin/, 'caverne-de-mel': /^420\sm · 7\smin/, 'escadron-volant': /^280\sm · 5\smin/, 'monsieur-guss': /^320\sm · 5\smin/, oze: /^250\sm · 4\smin/, 'moulin-des-tours': /^7[.,]8\skm · 16\smin/, vianne: /^9[.,]4\skm · 15\smin/, mezin: /^14\skm · 22\smin/, buzet: /^18\skm · 24\smin/ };
+  for (const [id, re] of Object.entries(expected)) { const t = await card(id).locator('.time').innerText(); check(`${lang} distance ${id}`, re.test(t), t); }
+  const rives = card('rives-du-petit-nerac');
+  check(`${lang} pizzeria sur place`, /^(Sur place|On site)$/.test(await rives.locator('.time').innerText()) && (await rives.locator('.go').count()) === 0);
+  check(`${lang} pizzeria en premier`, (await p.locator('#table .places > li').first().getAttribute('id')) === 'rives-du-petit-nerac');
+  check(`${lang} Voie Verte sans trajet inventé`, (await card('voie-verte').locator('.time').count()) === 0);
+  check(`${lang} Ozé sans téléphone ni recommandation`, (await card('oze').locator('.call, .ours').count()) === 0);
+  check(`${lang} fiches sans photo, aucun vide`, (await p.locator('.places .cover').count()) === 0);
+  const go = async (id) => new URL(await card(id).locator('.go').getAttribute('href')).searchParams;
+  check(`${lang} à pied en ville`, (await go('monteil')).get('travelmode') === 'walking' && (await go('monteil')).get('destination').includes('13 avenue Mondenard'));
+  check(`${lang} en voiture dans l’Albret`, (await go('vianne')).get('travelmode') === 'driving');
+  // Carte
+  const pins = p.locator('.carte .view:not([hidden]) .pin:not([hidden])');
+  check(`${lang} repères en ville`, (await pins.count()) === 11, String(await pins.count()));
+  await p.locator('.pin[data-pin=oze]').focus(); await p.keyboard.press('Enter');
+  check(`${lang} repère au clavier`, await p.locator('[data-card=oze]').isVisible() && (await p.locator('.pin[aria-current]').count()) === 1);
+  await p.click('[data-filter=table]');
+  check(`${lang} filtre`, (await pins.count()) === 7 && !(await p.locator('[data-card=oze]').isVisible()), String(await pins.count()));
+  await p.click('[data-sheet=albret]');
+  check(`${lang} carte de l’Albret`, (await pins.count()) === 4);
+  await p.click('.pin[data-pin=vianne]');
+  check(`${lang} itinéraire depuis la carte`, (await p.locator('[data-card=vianne] .go').getAttribute('href')).includes('travelmode=driving'));
+  // Partage et livret
+  for (const u of [guide, welcome]) {
+    await p.goto(B + u); await p.click('.share [data-do=copy]'); await p.locator('.share [role=status]:not(:empty)').waitFor({ timeout: 3000 }).catch(() => {});
+    check(`${lang} copie du lien`, (await p.evaluate(() => window.copied)) === B + u, u);
+  }
+  for (const q of ['a[href="tel:+33689404349"]', 'a[data-place=parking]', 'a[data-place=le-sed]']) check(`${lang} livret ${q}`, (await p.locator(`main ${q}`).count()) === 1);
+  check(`${lang} livret noindex`, /noindex/.test(await p.locator('meta[name=robots]').getAttribute('content')));
+  for (const [u, n] of [[dayUrl, 7], [weekendUrl, 6]]) { await p.goto(B + u); check(`${lang} étapes`, (await p.locator('main ol h2').count()) === n, u); }
+  // Partage natif du téléphone, simulé.
+  await p.addInitScript(() => { navigator.share = async (d) => { window.shared = d; }; });
+  await p.goto(B + welcome); await p.click('.share [data-do=share]');
+  check(`${lang} partage natif`, (await p.evaluate(() => window.shared?.url)) === B + welcome);
+  await ctx.close();
+});
+
+// 6. Sans JavaScript ; cookies et requêtes vers des tiers.
+if (run(6)) {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const p = await ctx.newPage();
   await p.goto(`${B}/chambres/gueyze/`);
   await verify(p, 'sans JS', 'gueyze');
   check('champs masqués sans JS', !(await p.locator('main .fields').isVisible()));
+  await p.goto(`${B}/carnet/`);
+  check('carte sans JS : les deux fonds, repères vers les fiches', (await p.locator('.carte .view').count()) === 2 && (await p.locator('.pin[data-pin=monteil]').getAttribute('href')) === '#monteil' && !(await p.locator('.share').first().isVisible()));
   await ctx.close();
   const c = await browser.newContext(); const q = await c.newPage(); const out = new Set();
   q.on('request', (r) => { if (!r.url().startsWith(B) && !r.url().startsWith('data:')) out.add(r.url()); });
-  for (const u of ['/', '/chambres/lys/', '/carnet/', '/reserver/']) await q.goto(B + u, { waitUntil: 'networkidle' });
+  for (const u of ['/', '/chambres/lys/', '/carnet/', '/reserver/', '/bienvenue/', '/carnet/restaurants/']) await q.goto(B + u, { waitUntil: 'networkidle' });
   check('aucune requête tierce', out.size === 0, [...out].join(' '));
   check('aucun cookie', (await c.cookies()).length === 0);
   await c.close();

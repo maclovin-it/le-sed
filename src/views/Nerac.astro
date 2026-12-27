@@ -12,7 +12,7 @@ const t = c.nerac;
   <h1>{t.h1}</h1>
   <p class="lead">{t.intro}</p>
 </div>
-<div class="wrap"><Photo id="quais" lang={lang} priority sizes="(min-width: 96rem) 87rem, 92vw" /></div>
+<div class="wrap"><Photo id="vieux-pont" lang={lang} priority sizes="(min-width: 96rem) 87rem, 92vw" /></div>
 
 <section class="wrap section where">
   <div>
@@ -37,14 +37,12 @@ const t = c.nerac;
   <p class="carnet">{t.guideText} <a href={url('guide', lang)}>{c.home.guideCta}</a></p>
 </div>
 
-<section class="wrap section weekend">
-  <Photo id="vieux-pont" lang={lang} sizes="(min-width: 62rem) 48vw, 92vw" />
-  <div>
-    <h2>{t.weekendTitle}</h2>
-    {t.weekend.map(([d, text]) => <div class="day"><h3>{d}</h3><p>{text}</p></div>)}
-    <p class="caption">{t.weekendNote}</p>
-    <p class="sleep">{t.roomsTitle} <a href={url('rooms', lang)}>{t.roomsCta}</a></p>
-  </div>
+<section class="wrap section next">
+  <h2>{t.nextTitle}</h2>
+  <ul>
+    {(['day', 'weekend', 'guide:table', 'guide:breakfast'] as const).map((k, i) => <li><a href={url(k, lang)}>{t.next[i]![0]}</a><p>{t.next[i]![1]}</p></li>)}
+  </ul>
+  <p class="sleep">{t.roomsTitle} <a href={url('rooms', lang)}>{t.roomsCta}</a></p>
 </section>
 <BookingBand lang={lang} />
 <style>
@@ -55,14 +53,14 @@ const t = c.nerac;
   .guide section { display: grid; gap: 1rem 4rem; padding-block: clamp(2.25rem, 4.5vw, 4rem); border-top: 1px solid var(--beige); }
   .guide section:nth-last-child(2) { border-bottom: 1px solid var(--beige); }
   .carnet { padding-top: 1.75rem; }
-  .weekend { display: grid; gap: 2.5rem; }
-  .day { margin-top: 1.75rem; }
-  .day p { margin-top: 0.35rem; max-width: 34rem; }
-  .caption { margin-top: 1.5rem; }
-  .sleep { margin-top: 1.25rem; font-weight: 500; }
+  .next h2 { margin-bottom: 1.5rem; }
+  .next ul { display: grid; gap: 1.5rem 2.5rem; }
+  .next li a { font: 500 clamp(1.5rem, 2vw, 1.85rem)/1.2 var(--serif); text-decoration-color: var(--clay); }
+  .next li p { margin-top: 0.35rem; max-width: 34rem; }
+  .sleep { margin-top: 2.25rem; font-weight: 500; }
   @media (min-width: 62rem) {
     .where { grid-template-columns: 5fr 7fr; column-gap: clamp(3rem, 6vw, 6rem); align-items: center; }
     .guide section { grid-template-columns: 5fr 7fr; column-gap: clamp(3rem, 6vw, 6rem); }
-    .weekend { grid-template-columns: 6fr 5fr; column-gap: clamp(3rem, 6vw, 6rem); align-items: center; }
+    .next ul { grid-template-columns: 1fr 1fr; }
   }
 </style>

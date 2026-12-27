@@ -5,7 +5,7 @@ import { rooms, type RoomSlug } from '~/data/rooms';
 export const langs = ['fr', 'en'] as const;
 export type Lang = (typeof langs)[number];
 
-type Fixed = 'home' | 'rooms' | 'nerac' | 'guide' | 'info' | 'book' | 'contact' | 'welcome' | 'legal' | 'privacy';
+type Fixed = 'home' | 'rooms' | 'nerac' | 'guide' | 'info' | 'book' | 'contact' | 'day' | 'weekend' | 'welcome' | 'legal' | 'privacy';
 export type PageKey = Fixed | `room:${RoomSlug}` | `guide:${PageTheme}`;
 
 /** Table unique des URL. Chaque page existe dans les deux langues, par construction. */
@@ -14,6 +14,8 @@ const base: Record<Fixed, Record<Lang, string>> = {
   rooms: { fr: '/chambres/', en: '/en/rooms/' },
   nerac: { fr: '/decouvrir-nerac/', en: '/en/visit-nerac/' },
   guide: { fr: '/carnet/', en: '/en/guide/' },
+  day: { fr: '/carnet/nerac-en-une-journee/', en: '/en/guide/nerac-in-one-day/' },
+  weekend: { fr: '/carnet/week-end-a-nerac/', en: '/en/guide/weekend-in-nerac/' },
   info: { fr: '/informations-pratiques/', en: '/en/practical-information/' },
   book: { fr: '/reserver/', en: '/en/book/' },
   contact: { fr: '/contact/', en: '/en/contact/' },

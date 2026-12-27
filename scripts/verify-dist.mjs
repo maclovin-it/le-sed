@@ -41,8 +41,17 @@ for (const page of pages) {
   const ids = new Set(all(html, /\sid="([^"]+)"/g));
   const sources = [...all(html, /\s(?:href|src)="([^"]+)"/g), ...all(html, /srcset="([^"]+)"/g).flatMap((s) => s.split(',').map((x) => x.trim().split(' ')[0]))].map(decode);
   for (const href of sources) {
-    if (/^https?:/.test(href)) { external.add(href); continue; }
-    if (/^(tel:|data:)/.test(href)) continue;
+    if (/^https?:/.test(href)) {
+      external.add(href);
+      if (href.startsWith('https://www.google.com/maps/dir/')) {
+        const q = new URL(href).searchParams;
+        if (q.get('api') !== '1' || !q.get('destination') || !['walking', 'driving'].includes(q.get('travelmode'))) fail(page, `itinéraire incomplet ${href}`);
+        if (q.has('origin') && !q.get('origin').includes('7 rue Séderie, 47600 Nérac')) fail(page, `mauvais départ ${href}`);
+      }
+      continue;
+    }
+    if (/^tel:/.test(href)) { if (!/^tel:\+33[1-9]\d{8}$/.test(href)) fail(page, `numéro invalide ${href}`); continue; }
+    if (/^data:/.test(href)) continue;
     links++;
     if (href.startsWith('#')) { if (!ids.has(href.slice(1))) fail(page, `ancre morte ${href}`); continue; }
     const path = href.split(/[?#]/)[0];
@@ -77,6 +86,26 @@ const fr = pages.filter((p) => !p.startsWith('en/') && !p.startsWith('journal/')
 const en = pages.filter((p) => p.startsWith('en/') && !p.startsWith('en/journal/')).length;
 if (fr !== en) fail('dist', `parité FR/EN : ${fr} / ${en}`);
 
+// Faits confirmés : surfaces, escalier, parking. Et aucun trajet affiché sans donnée vérifiée.
+const text = async (p) => (await readFile(join(DIST, p), 'utf8')).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\u00a0\s]+/g, ' ');
+for (const [slug, m2] of [['lys', 18], ['gueyze', 18], ['padere', 18], ['baron', 24]]) {
+  for (const [base, stairs] of [['chambres', /accessible uniquement par un escalier.*ne dispose pas d’ascenseur/], ['en/rooms', /only be reached by stairs. There is no lift/]]) {
+    const p = `${base}/${slug}/index.html`, t = await text(p);
+    if (!t.includes(`${m2} m²`)) fail(p, `surface ${m2} m² absente`);
+    if (!stairs.test(t)) fail(p, 'escalier non signalé');
+    if (!/une minute à pied|one-minute walk|one minute away/.test(t)) fail(p, 'parking absent');
+    const room = all(await readFile(join(DIST, p), 'utf8'), /<script type="application\/ld\+json">(.*?)<\/script>/gs).map((x) => JSON.parse(x)).find((x) => x['@type'] === 'Accommodation');
+    if (room?.floorSize?.value !== m2) fail(p, 'surface absente du JSON-LD');
+  }
+}
+for (const p of ['reserver', 'en/book', 'informations-pratiques', 'en/practical-information', 'bienvenue', 'en/welcome', '.']) if (!/escalier|stairs/.test(await text(`${p}/index.html`))) fail(p, 'escalier non signalé');
+for (const page of pages) if (/quelques mètres|few metres/.test(await text(page))) fail(page, 'ancienne formule du parking');
+const eat = { 'carnet/petit-dejeuner': ['13 avenue Mondenard', '24 cours Romas'], 'carnet/restaurants': ['7 rue Séderie', '7 rue Henri IV', '7 avenue Mondenard', '4 rue du Prieuré'] };
+for (const [fr, list] of Object.entries(eat)) for (const p of [fr, fr.replace('carnet/petit-dejeuner', 'en/guide/breakfast').replace('carnet/', 'en/guide/')]) {
+  const t = await text(`${p}/index.html`);
+  for (const a of list) if (!t.includes(a)) fail(p, `adresse absente : ${a}`);
+}
+
 const originals = existsSync('photos-originales') ? (await readdir('photos-originales', { recursive: true })).map((f) => f.split('/').pop()).filter((f) => /\.(avif|jpe?g|webp)$/i.test(f)) : [];
 for (const f of files) if (originals.includes(f.split('/').pop())) fail(f, 'photo originale publiée');
 const pics = files.filter((f) => /\.(avif|webp|jpe?g)$/.test(f));
@@ -87,7 +116,7 @@ await Promise.all(pics.map(async (f) => {
 
 console.log(`${pages.length} pages (${fr} FR, ${en} EN, 404), ${links} liens internes, ${images} balises image, ${pics.length} fichiers image contrôlés.`);
 if (process.argv.includes('--external')) {
-  await Promise.all([...external].filter((u) => !u.includes('schema.org')).map(async (u) => {
+  await Promise.all([...external].filter((u) => !u.includes('schema.org') && !u.includes('google.com/maps/dir')).map(async (u) => {
     try {
       const r = await fetch(u, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
       console.log(r.status, u);

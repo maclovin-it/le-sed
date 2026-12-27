@@ -1,44 +1,53 @@
 ---
 import { content, typeset } from '~/content';
-import { directionsUrl, type Place } from '~/data/guide';
+import type { Place } from '~/data/guide';
+import { travel } from '~/data/travel';
 import type { Lang } from '~/lib/i18n';
-interface Props { places: Place[]; lang: Lang; level?: 'h2' | 'h3'; full?: boolean }
+import { trip } from '~/lib/travel';
+import Photo from './Photo.astro';
+import PlaceActions from './PlaceActions.astro';
+interface Props { places: Place[]; lang: Lang; level?: 'h2' | 'h3'; /** Page de thème : développement, second mode de déplacement. */ full?: boolean }
 const { places, lang, level: Title = 'h3', full = false } = Astro.props;
-const c = content[lang];
-const t = c.guide;
-const km = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 0 })} km`);
+const t = content[lang].guide;
 ---
 <ul class="places">
-  {places.map((p) => (
-    <li id={p.id}>
-      <div class="what">
-        <Title>{typeset(p.name[lang], lang)}</Title>
-        <p>{typeset(p.text[lang], lang)}</p>
-        {full && p.more && <p>{typeset(p.more[lang], lang)}</p>}
-        {p.why && <p class="why"><strong>{t.why}</strong> {typeset(p.why[lang], lang)}</p>}
-      </div>
-      <div class="how">
-        {p.travel && <p class="time">{t[p.travel.mode].replace('%', String(p.travel.minutes))} <span>({km(p.travel.metres)})</span></p>}
-        <p class="soft">{p.address[lang]}</p>
-        <p class="links">
-          <a class="go" href={directionsUrl(p)} target="_blank" rel="noopener" data-event="directions_click" data-place={p.id}>{t.go}<span class="sr-only"> : {p.name[lang]} ({c.common.newTab})</span></a>
-          {p.link && <a href={p.link.href[lang]} target="_blank" rel="noopener">{t[p.link.kind]}<span class="sr-only"> : {p.name[lang]} ({c.common.newTab})</span></a>}
-        </p>
-      </div>
-    </li>
-  ))}
+  {places.map((p) => {
+    const way = travel[p.id];
+    return (
+      <li id={p.id} class:list={{ pictured: p.photo }}>
+        {p.photo && <div class="cover"><Photo id={p.photo} lang={lang} sizes="(min-width: 48rem) 16rem, 92vw" /></div>}
+        <div class="what">
+          <Title>{typeset(p.name[lang], lang)}</Title>
+          {(p.category || p.recommended) && <p class="kind">{p.category && <span>{typeset(p.category[lang], lang)}</span>}{p.recommended && <span class="ours">{t.recommended}</span>}</p>}
+          <p>{typeset(p.text[lang], lang)}</p>
+          {full && p.more && <p>{typeset(p.more[lang], lang)}</p>}
+          {p.tip && <p class="tip">{typeset(p.tip[lang], lang)}</p>}
+        </div>
+        <div class="how">
+          {way?.best === 'here' && <p class="time">{t.here}</p>}
+          {way && way.best !== 'here' && way[way.best] && <p class="time">{trip(way[way.best]!, way.best, lang)}</p>}
+          {full && way?.best === 'walk' && way.drive && <p class="soft">{trip(way.drive, 'drive', lang)}</p>}
+          <p class="soft">{p.address[lang]}</p>
+          <PlaceActions place={p} lang={lang} both={full} />
+        </div>
+      </li>
+    );
+  })}
 </ul>
 <style>
-  li { display: grid; gap: 0.9rem 2.5rem; padding-block: 1.6rem; border-top: 1px solid var(--beige); }
+  li { display: grid; gap: 0.9rem 2.5rem; padding-block: 1.6rem; border-top: 1px solid var(--beige); scroll-margin-top: 4rem; }
+  li:target { border-top-color: var(--clay); }
   .what { display: grid; gap: 0.6rem; max-width: 38rem; align-content: start; }
   .what > :first-child { font-size: clamp(1.6rem, 2vw, 1.95rem); line-height: 1.15; }
-  .why strong { display: block; font-weight: 500; color: var(--clay-text); }
+  .kind { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: -0.35rem; font-size: 0.9375rem; font-weight: 500; color: var(--clay-text); }
+  .ours { color: var(--olive-deep); }
+  .tip { font-size: 0.9375rem; color: var(--ink-soft); }
   .how { font-size: 0.9375rem; line-height: 1.5; }
   .time { font-weight: 500; }
-  .time span { font-weight: 400; color: var(--ink-soft); }
-  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 0.75rem; }
-  .links a { padding-block: 0.6rem; }
-  .links .go { padding: 0.6rem 1.25rem; border: 1px solid var(--olive); font-weight: 500; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
-  .go:hover { background: var(--olive); color: var(--ivory); }
-  @media (min-width: 48rem) { li { grid-template-columns: 1fr 15rem; } }
+  .cover { aspect-ratio: 3 / 2; }
+  @media (min-width: 48rem) {
+    li { grid-template-columns: 1fr 15rem; }
+    .pictured { grid-template-columns: 14rem 1fr 15rem; }
+    .cover { aspect-ratio: 1; }
+  }
 </style>

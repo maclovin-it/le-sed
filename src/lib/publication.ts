@@ -1,7 +1,7 @@
 import { loadEnv } from 'vite';
 import { awaitingRights } from '~/data/photos';
 import { property } from '~/data/property';
-import { reuseCleared } from '~/data/reviews';
+import { publishedReviews } from '~/data/reviews';
 
 const env = { ...loadEnv('production', process.cwd(), ''), ...process.env };
 
@@ -18,10 +18,10 @@ if (indexable && siteUrl?.endsWith('.vercel.app')) throw new Error('INDEXABLE=tr
 if (indexable && property.legal.value === null)
   throw new Error('INDEXABLE=true exige les informations légales (property.legal) et les pages associées.');
 
-if (indexable && reuseCleared.value === null)
-  throw new Error('INDEXABLE=true exige de valider la reprise des avis (reuseCleared, src/data/reviews.ts).');
+/** Avis et notes affichables dans ce build : règle dans src/data/reviews.ts. */
+export const { reviews, ratings } = publishedReviews({ indexable, off: env.REVIEWS === 'off' });
 
 if (siteUrl && awaitingRights.length > 0)
-  throw new Error(`Mise en ligne bloquée : accord écrit de l'auteur attendu pour ${awaitingRights.join(', ')}.`);
+  throw new Error(`Mise en ligne bloquée : origine ou accord de l'auteur à confirmer pour ${awaitingRights.join(', ')}.`);
 
 export const absolute = (path: string) => (siteUrl ? new URL(path, siteUrl).href : null);

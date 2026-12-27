@@ -8,12 +8,13 @@ import Footer from '~/components/Footer.astro';
 import Audience from '~/components/Audience.astro';
 import Breadcrumb, { type Crumb } from '~/components/Breadcrumb.astro';
 import { content } from '~/content';
-import { getPhoto } from '~/data/photos';
+import { getPhoto, type PhotoId } from '~/data/photos';
 import { property } from '~/data/property';
 import { getRoom, type RoomSlug } from '~/data/rooms';
 import { langs, privatePages, url, type Lang, type PageKey } from '~/lib/i18n';
 import type { PageTheme } from '~/data/guide';
 import type { Alternates } from '~/lib/journal';
+import { roomJsonLd } from '~/lib/roomJsonLd';
 import { absolute, ga4Id, indexable, siteUrl } from '~/lib/publication';
 
 interface Props {
@@ -38,6 +39,9 @@ if (page && page !== 'home') {
   } else if (page.startsWith('guide:')) {
     crumbs.push({ label: t.common.nav.guide, href: url('guide', lang) });
     crumbs.push({ label: t.guide.themes[page.slice(6) as PageTheme].title, href: url(page, lang) });
+  } else if (page === 'day' || page === 'weekend') {
+    crumbs.push({ label: t.common.nav.guide, href: url('guide', lang) });
+    crumbs.push({ label: t[page].link, href: url(page, lang) });
   } else if (page === 'legal' || page === 'privacy' || page === 'welcome') {
     crumbs.push({ label: t[page].h1, href: url(page, lang) });
   } else {
@@ -48,7 +52,10 @@ if (page && page !== 'home') {
 if (article) crumbs.push({ label: t.common.nav.home, href: url('home', lang) }, ...article.crumbs);
 
 const canonical = path ? absolute(path) : null;
-const og = await getImage({ src: getPhoto('quais', lang).src, width: 1200, height: 630, fit: 'cover', format: 'jpeg' });
+// Image de partage : la chambre sur sa fiche, Nérac pour le Carnet et les visites, la façade ailleurs.
+const guide = page === 'nerac' || page === 'guide' || page === 'day' || page === 'weekend' || page?.startsWith('guide:');
+const shared: PhotoId = page?.startsWith('room:') ? getRoom(page.slice(5) as RoomSlug).cover : page === 'rooms' || page === 'book' ? 'gueyze-baldaquin' : guide ? 'vieux-pont' : 'facade';
+const og = await getImage({ src: getPhoto(shared, lang).src, width: 1200, height: 630, fit: 'cover', format: 'jpeg' });
 const ogUrl = absolute(og.src);
 
 const jsonLd: object[] = [];
@@ -74,6 +81,7 @@ if (page === 'home') {
     amenityFeature: t.home.facts.map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })),
   });
 }
+if (page?.startsWith('room:')) jsonLd.push(roomJsonLd(getRoom(page.slice(5) as RoomSlug), lang, canonical));
 if (siteUrl && crumbs.length) {
   jsonLd.push({
     '@context': 'https://schema.org',
@@ -133,7 +141,7 @@ const barHref = room ? '#dates' : url('book', lang);
       {showBar && <a class="bar button" href={barHref}>{t.common.availability}</a>}
     </main>
     <Footer lang={lang} />
-    {ga4Id && <Audience lang={lang} room={room} />}
+    {ga4Id && <Audience lang={lang} room={room} view={guide && page !== 'nerac' ? 'guide' : undefined} />}
   </body>
 </html>
 <script>

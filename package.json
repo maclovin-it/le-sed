@@ -1,7 +1,7 @@
 {
   "name": "le-sed",
   "type": "module",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -13,7 +13,8 @@
     "preview": "astro preview",
     "photos": "node scripts/prepare-photos.mjs",
     "test:site": "node scripts/verify-dist.mjs",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "qr": "node scripts/qr-livret.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^6.0.1",
@@ -26,7 +27,8 @@
     "@types/node": "^26.6.12",
     "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "uqr": "^0.1.3"
   },
   "overrides": {
     "svgo": {

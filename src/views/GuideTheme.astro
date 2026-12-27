@@ -1,8 +1,9 @@
 ---
 import BookingBand from '~/components/BookingBand.astro';
 import PlaceList from '~/components/PlaceList.astro';
+import Share from '~/components/Share.astro';
 import { content } from '~/content';
-import { places, type PageTheme } from '~/data/guide';
+import { hasPage, places, type PageTheme } from '~/data/guide';
 import { url, type Lang } from '~/lib/i18n';
 const { lang, theme } = Astro.props as { lang: Lang; theme: PageTheme };
 const t = content[lang].guide;
@@ -14,11 +15,19 @@ const t = content[lang].guide;
 <div class="wrap body">
   <PlaceList places={places(theme)} lang={lang} level="h2" full />
   <p class="caption">{t.note}</p>
-  <p><a class="link" href={url('guide', lang)}>{t.back}</a></p>
+  <p class="next">
+    <a class="link" href={url('guide', lang)}>{t.back}</a>
+    {theme !== 'breakfast' && hasPage('breakfast') && <a class="link" href={url('guide:breakfast', lang)}>{t.pages.breakfast.link}</a>}
+    {theme !== 'table' && hasPage('table') && <a class="link" href={url('guide:table', lang)}>{t.pages.table.link}</a>}
+    <a class="link" href={url('day', lang)}>{content[lang].day.link}</a>
+    <a class="link" href={url('weekend', lang)}>{content[lang].weekend.link}</a>
+  </p>
+  <Share lang={lang} title={t.pages[theme].h1} event="partage_carnet" />
 </div>
 <BookingBand lang={lang} />
 <style>
   .page-head h1 { max-width: 18ch; }
   .page-head { padding-bottom: 2rem; }
   .body { padding-bottom: var(--space); }
+  .next { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-top: 1rem; }
 </style>

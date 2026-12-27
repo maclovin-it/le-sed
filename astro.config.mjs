@@ -9,4 +9,6 @@ export default defineConfig({
   trailingSlash: 'always',
   build: { format: 'directory' },
   devToolbar: { enabled: false },
+  // Aucun script écrit dans la page : la politique de sécurité (vercel.json) n'accepte que les fichiers du site.
+  vite: { build: { assetsInlineLimit: 0 } },
 });

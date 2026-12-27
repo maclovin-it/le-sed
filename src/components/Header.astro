@@ -11,7 +11,7 @@ const items = (['rooms', 'nerac', 'guide', 'info', 'contact'] as const).map((key
   key,
   href: url(key, lang),
   current: page === key ? ('page' as const) : undefined,
-  section: (key === 'rooms' && page?.startsWith('room:')) || (key === 'guide' && page?.startsWith('guide:')),
+  section: (key === 'rooms' && page?.startsWith('room:')) || (key === 'guide' && (page?.startsWith('guide:') || page === 'day' || page === 'weekend')),
 }));
 const switchHref = otherHref ?? url('home', other);
 ---

@@ -3,10 +3,10 @@
 import { content } from '~/content';
 import type { Lang } from '~/lib/i18n';
 import { ga4Id } from '~/lib/publication';
-const { lang, room } = Astro.props as { lang: Lang; room?: string };
+const { lang, room, view } = Astro.props as { lang: Lang; room?: string; view?: string };
 const t = content[lang].consent;
 ---
-<section class="consent" aria-label={t.title} data-id={ga4Id} data-lang={lang} data-room={room} hidden>
+<section class="consent" aria-label={t.title} data-id={ga4Id} data-lang={lang} data-room={room} data-view={view} hidden>
   <p>{t.text}</p>
   <div>
     <button type="button" class="button" data-choice="yes">{t.accept}</button>
@@ -17,13 +17,13 @@ const t = content[lang].consent;
   type Params = Record<string, string | undefined>;
   const box = document.querySelector<HTMLElement>('.consent');
   if (box?.dataset.id) {
-    const { id, lang, room } = box.dataset;
+    const { id, lang, room, view } = box.dataset;
     const KEY = 'mesure-audience';
     const layer = ((window as unknown as { dataLayer: unknown[] }).dataLayer ??= []);
     // gtag.js attend l'objet `arguments`, pas un tableau.
     function gtag(..._args: unknown[]) { layer.push(arguments); }
     let on = false;
-    const send = (event: string, params: Params) => on && gtag('event', event, { ...params, locale: lang, page_path: location.pathname });
+    const send = (event: string, params: Params) => on && gtag('event', event, { ...params, langue: lang, page_origine: location.pathname });
     const start = () => {
       if (on) return;
       on = true;
@@ -33,13 +33,20 @@ const t = content[lang].consent;
       document.head.append(s);
       gtag('js', new Date());
       gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false });
-      if (room) send('room_view', { room_slug: room });
+      if (room) send('consultation_chambre', { chambre: room });
+      if (view === 'guide') send('consultation_carnet', {});
     };
-    // Un clic sortant n'est pas une réservation : jamais d'événement « purchase ».
+    const zone = (el: Element) => (el.closest('footer') ? 'pied_de_page' : el.closest('header') ? 'en_tete' : el.closest('form.picker') ? 'module' : el.closest('.carte') ? 'carte' : 'contenu');
+    // Un clic sortant n'est pas une réservation : jamais d'événement « purchase », ni date ni donnée personnelle.
     document.addEventListener('click', (e) => {
       const el = (e.target as Element).closest<HTMLElement>('[data-event]');
-      if (el) send(el.dataset.event!, { platform: el.dataset.platform, room_slug: el.dataset.room || undefined, place: el.dataset.place });
+      if (!el || e.defaultPrevented) return;
+      const d = el.dataset;
+      const params = { chambre: d.room || undefined, plateforme: d.platform, lieu: d.place, categorie_lieu: d.theme, mode_deplacement: d.mode, position_cta: zone(el) };
+      if (d.dated === 'true') send('recherche_disponibilites', params);
+      send(d.event!, params);
     });
+    document.addEventListener('mesure', (e) => { const { event, params } = (e as CustomEvent).detail; send(event, params); });
     const saved = localStorage.getItem(KEY);
     if (saved === 'yes') start();
     if (!saved) box.hidden = false;

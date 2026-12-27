@@ -1,40 +1,51 @@
 ---
 import { content } from '~/content';
-import { rooms, type RoomSlug } from '~/data/rooms';
+import { property } from '~/data/property';
+import { getRoom, rooms, type RoomSlug } from '~/data/rooms';
 import type { Lang } from '~/lib/i18n';
 import PlatformLinks from './PlatformLinks.astro';
 
 /**
- * Dates et voyageurs, transmis aux liens Booking et Airbnb. Aucune disponibilité n'est connue ni affichée.
+ * Dates, voyageurs et chambres, transmis aux liens Booking et Airbnb. Aucune disponibilité n'est connue ni affichée.
+ * Trois états : consulter l'annonce (sans dates), vérifier des dates (dates valides), corriger (dates incomplètes).
  * Sans JavaScript, les champs disparaissent et les liens simples restent.
  */
 interface Props { lang: Lang; room?: RoomSlug; inverse?: boolean; chooseRoom?: boolean }
 const { lang, room, inverse = false, chooseRoom = false } = Astro.props;
 const t = content[lang].booking;
-// Simple critère de recherche. Sur une fiche, il s'arrête à la capacité dès qu'elle est confirmée.
-const max = room ? (rooms.find((r) => r.slug === room)!.capacity.value ?? 4) : 8;
-const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, needDeparture: t.needDeparture, order: t.order, transfer: t.transfer };
+const listed = rooms.filter((r) => r.published);
+const total = listed.reduce((n, r) => n + r.platformMax, 0);
+const max = room ? getRoom(room).platformMax : total;
+const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, needDeparture: t.needDeparture, order: t.order, past: t.past, transfer: t.transfer, open: t.open, check: t.check };
+const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.platformMax])) };
 ---
-<form class:list={['picker', { inverse }]} data-texts={JSON.stringify(texts)} data-lang={lang}>
+<form class:list={['picker', { inverse }]} data-texts={JSON.stringify(texts)} data-limits={JSON.stringify(limits)} data-room={room} data-lang={lang} novalidate>
   <div class="fields">
     <label>{t.arrival}<input type="date" name="arrival" autocomplete="off" /></label>
     <label>{t.departure}<input type="date" name="departure" autocomplete="off" /></label>
+    {chooseRoom && (
+      <label class="full">{t.room}
+        <select name="room"><option value="">{t.anyRoom}</option>{listed.map((r) => <option value={r.slug}>{r.name}</option>)}</select>
+      </label>
+    )}
     <label>{t.guests}
       <select name="guests">{Array.from({ length: max }, (_, i) => i + 1).map((n) => <option value={n} selected={n === 2}>{n}</option>)}</select>
     </label>
-    {chooseRoom && (
-      <label>{t.room}
-        <select name="room"><option value="">{t.anyRoom}</option>{rooms.filter((r) => r.published).map((r) => <option value={r.slug}>{r.name}</option>)}</select>
+    {!room && (
+      <label class="count" hidden>{t.count}
+        <select name="count">{listed.map((_, i) => <option value={i + 1}>{i + 1}</option>)}</select>
       </label>
     )}
   </div>
   <p class="status" role="status"></p>
-  {!room && <p class="group" hidden>{t.group}</p>}
+  {!room && <p class="hint group" hidden>{t.group}</p>}
   <PlatformLinks lang={lang} room={room} inverse={inverse} allRooms={chooseRoom} />
   <p class="note">{t.note}</p>
+  {property.stairsOnly.value && <p class="note"><strong>{t.stairs}</strong></p>}
 </form>
 <script>
   import type { Platform } from '~/data/bookingLinks';
+  import { measure } from '~/lib/measure';
   import { withStay } from '~/lib/platformUrl';
 
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -46,36 +57,84 @@ const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, ne
 
   document.querySelectorAll<HTMLFormElement>('form.picker').forEach((form) => {
     const t = JSON.parse(form.dataset.texts!);
-    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement & HTMLSelectElement;
-    const [arrival, departure, guests, room] = ['arrival', 'departure', 'guests', 'room'].map(field) as unknown as [HTMLInputElement, HTMLInputElement, HTMLSelectElement, HTMLSelectElement | null];
-    const status = form.querySelector('.status')!;
+    const limits: Record<string, number> = JSON.parse(form.dataset.limits!);
+    const get = <T,>(name: string) => form.elements.namedItem(name) as T;
+    const arrival = get<HTMLInputElement>('arrival'), departure = get<HTMLInputElement>('departure');
+    const guests = get<HTMLSelectElement>('guests');
+    const room = get<HTMLSelectElement | null>('room'), count = get<HTMLSelectElement | null>('count');
+    const status = form.querySelector<HTMLElement>('.status')!;
+    const group = form.querySelector<HTMLElement>('.group');
     const links = [...form.querySelectorAll<HTMLAnchorElement>('a[data-links]')];
     const today = iso(new Date());
     arrival.min = today;
     departure.min = plus(today, 1);
 
-    const group = form.querySelector<HTMLElement>('.group');
+    /** `bad` : champ à corriger. Rien de saisi n'est pas une erreur : on consulte alors l'annonce. */
+    const read = (): { ok: boolean; bad?: HTMLInputElement; message: string } => {
+      const [from, to] = [arrival.value, departure.value];
+      // Une saisie à moitié faite rend une valeur vide : seul badInput la distingue d'un champ vide.
+      if (arrival.validity.badInput) return { ok: false, bad: arrival, message: t.needArrival };
+      if (departure.validity.badInput) return { ok: false, bad: departure, message: t.needDeparture };
+      if (!from && !to) return { ok: false, message: '' };
+      if (!from) return { ok: false, bad: arrival, message: t.needArrival };
+      if (from < today) return { ok: false, bad: arrival, message: t.past };
+      if (!to) return { ok: false, bad: departure, message: t.needDeparture };
+      if (time(to) <= time(from)) return { ok: false, bad: departure, message: t.order };
+      const n = Math.round((time(to) - time(from)) / 864e5);
+      const day = (v: string) => new Date(time(v)).toLocaleDateString(form.dataset.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return { ok: true, message: `${day(from)} – ${day(to)}, ${(n > 1 ? t.nights : t.night).replace('%', n)} : ${t.transfer}` };
+    };
 
     const update = () => {
-      if (group) group.hidden = Number(guests.value) <= 2 || Boolean(room?.value);
-      const [from, to] = [arrival.value, departure.value];
-      departure.min = plus(from || today, 1);
-      const ok = Boolean(from && to && from >= today && time(to) > time(from));
+      const slug = room ? room.value : (form.dataset.room ?? '');
+      const max = limits[slug] ?? limits['']!;
+      [...guests.options].forEach((o) => (o.hidden = o.disabled = Number(o.value) > max));
+      if (Number(guests.value) > max) guests.value = String(max);
+      const people = Number(guests.value);
+      const several = !slug && people > 2;
+      if (count) {
+        const label = count.parentElement!;
+        // Première apparition : deux voyageurs par chambre, à corriger au besoin.
+        if (several && (label.hidden || count.dataset.for !== guests.value)) count.value = String(Math.ceil(people / 2));
+        count.dataset.for = guests.value;
+        label.hidden = !several;
+      }
+      if (group) group.hidden = !several;
+      const rooms = several && count ? Math.min(Number(count.value), people) : 1;
+
+      departure.min = plus(arrival.value || today, 1);
+      const state = read();
+      arrival.toggleAttribute('aria-invalid', false);
+      departure.toggleAttribute('aria-invalid', false);
+      status.textContent = state.message;
+      status.classList.toggle('error', Boolean(state.bad));
       links.forEach((a) => {
         const known: Record<string, string> = JSON.parse(a.dataset.links!);
-        const slug = room ? room.value : (a.dataset.room ?? '');
         const href = known[slug];
         a.parentElement!.hidden = !href;
-        if (room) a.dataset.room = slug;
-        if (href) a.href = ok ? withStay(href, a.dataset.platform as Platform, { arrival: from, departure: to, guests: guests.value }) : href;
+        a.dataset.room = slug;
+        a.dataset.dated = String(state.ok);
+        a.querySelector('.label')!.textContent = (state.ok ? t.check : t.open).replace('%', a.dataset.label);
+        if (href) a.href = state.ok ? withStay(href, a.dataset.platform as Platform, { arrival: arrival.value, departure: departure.value, guests: people, rooms }) : href;
       });
-      if (ok) {
-        const n = Math.round((time(to) - time(from)) / 864e5);
-        const day = (v: string) => new Date(time(v)).toLocaleDateString(form.dataset.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-        status.textContent = `${day(from)} – ${day(to)}, ${(n > 1 ? t.nights : t.night).replace('%', n)} : ${t.transfer}`;
-      } else status.textContent = from && to ? t.order : from ? t.needDeparture : to ? t.needArrival : '';
     };
-    form.addEventListener('change', update);
+    // Dates incomplètes : rester ici et montrer le champ, plutôt qu'ouvrir une annonce sans dates.
+    form.addEventListener('click', (e) => {
+      const link = (e.target as Element).closest('a[data-links]');
+      if (!link) return;
+      update();
+      const { bad } = read();
+      if (!bad) return;
+      e.preventDefault();
+      bad.focus();
+      bad.setAttribute('aria-invalid', 'true');
+    }, true);
+    form.addEventListener('change', (e) => {
+      update();
+      if (e.target === room && room!.value) measure('selection_chambre', { chambre: room!.value, position_cta: 'module' });
+    });
+    form.addEventListener('input', update);
+    form.addEventListener('focusout', update); // Une date tapée à moitié n'émet aucun autre événement.
     form.addEventListener('submit', (e) => e.preventDefault());
     update(); // Le navigateur restaure parfois les champs au retour arrière.
     addEventListener('pageshow', update);
@@ -90,10 +149,17 @@ const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, ne
   }
   select { background: #fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23292923' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.9rem center / 0.75rem; padding-right: 2.25rem; }
   .status { min-height: 1.6rem; margin: 0.6rem 0 0.9rem; font-size: 0.9375rem; font-weight: 500; }
-  .group { margin-bottom: 0.9rem; font-size: 0.9375rem; }
+  .status.error { color: #8c2f1b; }
+  .inverse .status.error { color: inherit; }
+  .hint { margin-bottom: 0.9rem; font-size: 0.9375rem; max-width: 38rem; }
+  .full { grid-column: 1 / -1; }
+  label[hidden] { display: none; }
+  [aria-invalid='true'] { border: 2px solid #8c2f1b; }
+  .note + .note { margin-top: 0.5rem; }
+  .note strong { font-weight: 500; color: var(--ink); }
+  .inverse .note strong { color: inherit; }
   .note { margin-top: 1rem; font-size: 0.875rem; line-height: 1.5; max-width: 38rem; color: var(--ink-soft); }
   .inverse .note { color: inherit; }
   .inverse :is(input, select):focus-visible { outline-color: var(--ivory); }
   @media (scripting: none) { .fields, .status { display: none; } }
-  @media (min-width: 48rem) { .fields { grid-template-columns: 1fr 1fr 7rem; } .fields:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } }
 </style>

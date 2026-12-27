@@ -79,8 +79,11 @@ const alts = {
   },
 } satisfies Record<string, Record<Lang, string>>;
 
-/** Photos visibles en local mais dont l'auteur n'a pas encore donné son accord écrit : elles bloquent la mise en ligne. */
-export const awaitingRights: (keyof typeof alts)[] = [];
+/**
+ * Photos dont l'origine ou l'accord de l'auteur reste à confirmer. Elles restent visibles en préproduction
+ * et bloquent tout build officiel (SITE_URL). Retirer une ligne vaut confirmation : noter la preuve dans PHOTO_INVENTORY.md.
+ */
+export const awaitingRights: (keyof typeof alts)[] = ['quais'];
 
 export type PhotoId = keyof typeof alts;
 

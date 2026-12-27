@@ -3,7 +3,8 @@ import Stars from '~/components/Stars.astro';
 import { content } from '~/content';
 import { bookingLinks } from '~/data/bookingLinks';
 import { property } from '~/data/property';
-import { ratings, ratingsChecked, reviews, scale } from '~/data/reviews';
+import { ratingsChecked, scale } from '~/data/reviews';
+import { ratings, reviews } from '~/lib/publication';
 import type { Lang } from '~/lib/i18n';
 const { lang } = Astro.props as { lang: Lang };
 const t = content[lang].reviews;
@@ -17,7 +18,7 @@ const sources = {
 const checked = new Date(ratingsChecked).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
 const quote = (s: string) => (lang === 'fr' ? `«\u00a0${s.replace(/ ([!?;:])/g, '\u00a0$1')}\u00a0»` : `“${s}”`);
 ---
-<section class="reviews" aria-labelledby="avis" style={`--time:${reviews.length * 8}s`}>
+{reviews.length > 0 && <section class="reviews" aria-labelledby="avis" style={`--time:${reviews.length * 8}s`}>
     <div class="wrap head">
       <h2 id="avis">{t.title}</h2>
     <ul class="ratings">
@@ -50,7 +51,7 @@ const quote = (s: string) => (lang === 'fr' ? `«\u00a0${s.replace(/ ([!?;:])/g,
     <div class="wrap foot">
       <p class="caption">{t.selection} {t.checked} {checked}.</p>
     </div>
-</section>
+</section>}
 <script>
   // Sans JavaScript ou avec « mouvement réduit », le bandeau reste fixe et se parcourt à la main.
   // Le survol, un appui sur les cartes ou le focus clavier suspendent le défilement.

@@ -17,10 +17,10 @@ const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
   <div>
     <address>
       <h2>{c.common.phone}</h2>
-      <p class="big"><a href={`tel:${phone.e164}`} data-event="phone_click">{phoneLabel}</a></p>
+      <p class="big"><a href={`tel:${phone.e164}`} data-event="clic_telephone">{phoneLabel}</a></p>
       <h2>{c.common.address}</h2>
       <p class="big">{property.name}<br />{a.street}<br />{a.postalCode} {a.city}, {c.common.france}</p>
-      <p><a class="link" href={property.mapsUrl} target="_blank" rel="noopener" data-event="directions_click">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a></p>
+      <p><a class="link" href={property.mapsUrl} target="_blank" rel="noopener" data-event="clic_itineraire">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a></p>
     </address>
     <h2 class="dates">{c.booking.title}</h2>
     <BookingPicker lang={lang} />
