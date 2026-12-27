@@ -1,0 +1,65 @@
+---
+import Gallery from '~/components/Gallery.astro';
+import BookingPicker from '~/components/BookingPicker.astro';
+import RoomTile from '~/components/RoomTile.astro';
+import { content } from '~/content';
+import { getRoom, rooms, type RoomSlug } from '~/data/rooms';
+import { url, type Lang } from '~/lib/i18n';
+import { roomFeatures } from '~/lib/roomFeatures';
+const { lang, slug } = Astro.props as { lang: Lang; slug: RoomSlug };
+const c = content[lang];
+const t = c.room;
+const room = getRoom(slug);
+const copy = t[slug];
+---
+<div class="wrap">
+  <div class="page-head"><h1>{copy.h1}</h1></div>
+  <Gallery photos={room.gallery} lang={lang} />
+  <div class="body section">
+    <div class="prose lead">
+      {copy.text.map((p) => <p>{p}</p>)}
+    </div>
+    <div class="side">
+      <h2>{t.features}</h2>
+      <dl>{roomFeatures(room, lang).map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+      <p class="caption">{t.platformNote}</p>
+    </div>
+  </div>
+  <section class="dates" id="dates">
+    <h2>{t.bookTitle.replace('%', room.name)}</h2>
+    <BookingPicker lang={lang} room={slug} />
+  </section>
+  <section class="around">
+    <h2>{t.around}</h2>
+    <p>{t.aroundText} <a href={url('nerac', lang)}>{t.aroundCta}</a></p>
+  </section>
+  <section class="section">
+    <h2>{t.others}</h2>
+    <div class="others">
+      {rooms.filter((r) => r.slug !== slug).map((r) => <RoomTile room={r} lang={lang} sizes="(min-width: 48rem) 32vw, 100vw" position="45% 65%" />)}
+    </div>
+  </section>
+</div>
+<style>
+  .page-head { padding-bottom: clamp(1.75rem, 3vw, 3rem); }
+  .page-head h1 { max-width: none; }
+  .body .prose { align-content: start; }
+  .body { display: grid; gap: 3rem; padding-block: clamp(2.5rem, 5vw, 4.5rem); }
+  .side h2 { font-size: clamp(1.65rem, 2.2vw, 2.1rem); }
+  dl { margin: 1rem 0; }
+  .dates { display: grid; gap: 1.5rem 4rem; padding: clamp(1.5rem, 4vw, 3rem); margin-bottom: clamp(3rem, 6vw, 5rem); background: #efe8da; }
+  .dates h2 { font-size: clamp(1.9rem, 2.8vw, 2.5rem); }
+  dl div { display: flex; justify-content: space-between; gap: 1.5rem; padding-block: 0.8rem; border-top: 1px solid var(--beige); }
+  dl div:last-child { border-bottom: 1px solid var(--beige); }
+  dt { color: var(--ink-soft); }
+  dd { font-weight: 500; text-align: right; }
+  .around { border-block: 1px solid var(--beige); padding-block: 2.25rem; display: grid; gap: 0.75rem 4rem; }
+  .around h2 { font-size: clamp(1.65rem, 2.2vw, 2.1rem); }
+  .others { display: grid; gap: 2.5rem clamp(1.25rem, 2.5vw, 2.5rem); margin-top: 2.25rem; }
+  @media (min-width: 48rem) { .others { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 62rem) {
+    .body { grid-template-columns: 6fr 5fr; column-gap: clamp(3rem, 8vw, 8rem); }
+    .dates { grid-template-columns: 4fr 7fr; }
+    .around { grid-template-columns: 6fr 5fr; column-gap: clamp(3rem, 8vw, 8rem); align-items: baseline; }
+  }
+</style>

@@ -1,0 +1,84 @@
+---
+import BookingBand from '~/components/BookingBand.astro';
+import Photo from '~/components/Photo.astro';
+import { content } from '~/content';
+import { rooms } from '~/data/rooms';
+import { url, type Lang } from '~/lib/i18n';
+import { compare, roomFeatures } from '~/lib/roomFeatures';
+const { lang } = Astro.props as { lang: Lang };
+const c = content[lang];
+const t = c.rooms;
+const table = compare(rooms, lang);
+const shared = ['wifi', 'parking']; // communs aux quatre chambres : dits une fois, en introduction
+---
+<div class="wrap page-head">
+  <h1>{t.h1}</h1>
+  <p class="lead">{t.intro}</p>
+</div>
+<section class="wrap compare">
+  <h2>{t.compareTitle}</h2>
+  <table>
+    <thead><tr><th scope="col">{t.compareRoom}</th>{table.columns.map((f) => <th scope="col">{f.label}</th>)}<th scope="col">{t.highlight}</th></tr></thead>
+    <tbody>
+      {table.rows.map(({ room: r, features }) => (
+        <tr>
+          <th scope="row"><a href={`#${r.slug}`}>{r.name}</a></th>
+          {table.columns.map((col) => <td>{features.find((f) => f.key === col.key)?.value}</td>)}
+          <td>{c.room[r.slug].highlight}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</section>
+<div class="wrap list">
+  {rooms.map((r, i) => (
+    <article id={r.slug}>
+      <div class="cover"><Photo id={r.cover} lang={lang} priority={i === 0} sizes={r.slug === 'padere' ? '(min-width: 62rem) 55vw, 100vw' : '(min-width: 62rem) 65vw, 115vw'} /></div>
+      <div class="text">
+        <h2>{r.name}</h2>
+        <p class="lead">{c.room[r.slug].teaser}</p>
+        <dl>{roomFeatures(r, lang).filter((f) => !shared.includes(f.key)).map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+        <div class="actions">
+          {r.published && <a class="button" href={url(`room:${r.slug}`, lang)}>{t.cta}<span class="sr-only"> {r.name}</span></a>}
+          <a class="link" href={r.published ? `${url(`room:${r.slug}`, lang)}#dates` : url('book', lang)}>{c.common.availability}<span class="sr-only"> ({r.name})</span></a>
+        </div>
+      </div>
+    </article>
+  ))}
+  <p class="soft note">{t.names} {t.note}</p>
+</div>
+<BookingBand lang={lang} />
+<style>
+  .list { padding-bottom: var(--space); }
+  article { display: grid; gap: 1.5rem; margin-bottom: clamp(3.5rem, 7vw, 7rem); }
+  .cover { aspect-ratio: 3 / 2; }
+  .cover :global(img) { object-position: 45% 65%; }
+  dl { margin-block: 1.25rem; }
+  dl div { display: flex; justify-content: space-between; gap: 1.5rem; padding-block: 0.6rem; border-top: 1px solid var(--beige); }
+  dl div:last-child { border-bottom: 1px solid var(--beige); }
+  dt { color: var(--ink-soft); }
+  dd { font-weight: 500; text-align: right; }
+  .page-head { padding-bottom: clamp(2rem, 4vw, 3rem); }
+  .page-head h1 { max-width: 18ch; }
+  .compare { padding-bottom: clamp(3rem, 6vw, 5.5rem); }
+  .compare h2 { font-size: clamp(1.8rem, 2.6vw, 2.4rem); margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; line-height: 1.4; }
+  th, td { text-align: left; vertical-align: baseline; padding: 0.9rem 1.5rem 0.9rem 0; border-bottom: 1px solid var(--beige); font-weight: 400; }
+  thead th { font-size: 0.9375rem; color: var(--ink-soft); }
+  tbody th { font: 500 1.6rem/1.2 var(--serif); }
+  tbody th a { text-decoration-color: var(--clay); }
+  @media (max-width: 47.99rem) {
+    table { font-size: 0.9375rem; }
+    th, td { padding: 0.75rem 0.75rem 0.75rem 0; }
+    tbody th { font-size: 1.4rem; }
+    th:last-child:not([scope='row']), td:last-child { display: none; }
+  }
+  .text .lead { margin-top: 0.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
+  .note { max-width: 40rem; }
+  @media (min-width: 62rem) {
+    article { grid-template-columns: 7fr 5fr; column-gap: clamp(2.5rem, 5vw, 5rem); align-items: center; }
+    article:nth-of-type(even) { grid-template-columns: 5fr 7fr; }
+    article:nth-of-type(even) .cover { order: 2; }
+  }
+</style>

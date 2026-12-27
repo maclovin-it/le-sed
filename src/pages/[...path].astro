@@ -1,0 +1,39 @@
+---
+/** Une seule route pour tout le site : la table de src/lib/i18n.ts garantit la parité FR/EN. */
+import Base from '~/layouts/Base.astro';
+import { content } from '~/content';
+import type { RoomSlug } from '~/data/rooms';
+import { langs, pageKeys, url, type Lang, type PageKey } from '~/lib/i18n';
+import Home from '~/views/Home.astro';
+import Rooms from '~/views/Rooms.astro';
+import Room from '~/views/Room.astro';
+import Nerac from '~/views/Nerac.astro';
+import Info from '~/views/Info.astro';
+import Book from '~/views/Book.astro';
+import Contact from '~/views/Contact.astro';
+import Guide from '~/views/Guide.astro';
+import GuideTheme from '~/views/GuideTheme.astro';
+import Legal from '~/views/Legal.astro';
+import Welcome from '~/views/Welcome.astro';
+import type { PageTheme } from '~/data/guide';
+
+export function getStaticPaths() {
+  return langs.flatMap((lang) =>
+    pageKeys.map((page) => ({
+      params: { path: url(page, lang).replace(/^\/|\/$/g, '') || undefined },
+      props: { lang, page },
+    })),
+  );
+}
+const { lang, page } = Astro.props as { lang: Lang; page: PageKey };
+const c = content[lang];
+const slug = page.startsWith('room:') ? (page.slice(5) as RoomSlug) : null;
+const theme = page.startsWith('guide:') ? (page.slice(6) as PageTheme) : null;
+type Simple = Exclude<PageKey, `room:${string}` | `guide:${string}`>;
+const meta = slug ? c.room[slug].meta : theme ? c.guide.pages[theme].meta : c[page as Simple].meta;
+const views = { home: Home, rooms: Rooms, nerac: Nerac, info: Info, guide: Guide, book: Book, contact: Contact, welcome: Welcome };
+const View = slug || theme ? null : views[page as keyof typeof views];
+---
+<Base lang={lang} page={page} title={meta.title} description={meta.description}>
+  {slug ? <Room lang={lang} slug={slug} /> : theme ? <GuideTheme lang={lang} theme={theme} /> : page === 'legal' || page === 'privacy' ? <Legal lang={lang} kind={page} /> : View && <View lang={lang} />}
+</Base>

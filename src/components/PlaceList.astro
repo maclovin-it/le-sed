@@ -1,0 +1,44 @@
+---
+import { content, typeset } from '~/content';
+import { directionsUrl, type Place } from '~/data/guide';
+import type { Lang } from '~/lib/i18n';
+interface Props { places: Place[]; lang: Lang; level?: 'h2' | 'h3'; full?: boolean }
+const { places, lang, level: Title = 'h3', full = false } = Astro.props;
+const c = content[lang];
+const t = c.guide;
+const km = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 0 })} km`);
+---
+<ul class="places">
+  {places.map((p) => (
+    <li id={p.id}>
+      <div class="what">
+        <Title>{typeset(p.name[lang], lang)}</Title>
+        <p>{typeset(p.text[lang], lang)}</p>
+        {full && p.more && <p>{typeset(p.more[lang], lang)}</p>}
+        {p.why && <p class="why"><strong>{t.why}</strong> {typeset(p.why[lang], lang)}</p>}
+      </div>
+      <div class="how">
+        {p.travel && <p class="time">{t[p.travel.mode].replace('%', String(p.travel.minutes))} <span>({km(p.travel.metres)})</span></p>}
+        <p class="soft">{p.address[lang]}</p>
+        <p class="links">
+          <a class="go" href={directionsUrl(p)} target="_blank" rel="noopener" data-event="directions_click" data-place={p.id}>{t.go}<span class="sr-only"> : {p.name[lang]} ({c.common.newTab})</span></a>
+          {p.link && <a href={p.link.href[lang]} target="_blank" rel="noopener">{t[p.link.kind]}<span class="sr-only"> : {p.name[lang]} ({c.common.newTab})</span></a>}
+        </p>
+      </div>
+    </li>
+  ))}
+</ul>
+<style>
+  li { display: grid; gap: 0.9rem 2.5rem; padding-block: 1.6rem; border-top: 1px solid var(--beige); }
+  .what { display: grid; gap: 0.6rem; max-width: 38rem; align-content: start; }
+  .what > :first-child { font-size: clamp(1.6rem, 2vw, 1.95rem); line-height: 1.15; }
+  .why strong { display: block; font-weight: 500; color: var(--clay-text); }
+  .how { font-size: 0.9375rem; line-height: 1.5; }
+  .time { font-weight: 500; }
+  .time span { font-weight: 400; color: var(--ink-soft); }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 0.75rem; }
+  .links a { padding-block: 0.6rem; }
+  .links .go { padding: 0.6rem 1.25rem; border: 1px solid var(--olive); font-weight: 500; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
+  .go:hover { background: var(--olive); color: var(--ivory); }
+  @media (min-width: 48rem) { li { grid-template-columns: 1fr 15rem; } }
+</style>

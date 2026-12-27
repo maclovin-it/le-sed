@@ -1,0 +1,56 @@
+---
+import { content } from '~/content';
+import { bookingLinks } from '~/data/bookingLinks';
+import { property } from '~/data/property';
+import { legalPages, url, type Lang } from '~/lib/i18n';
+import { journalUrl } from '~/lib/journal';
+import { ga4Id } from '~/lib/publication';
+import Wordmark from './Wordmark.astro';
+const { lang } = Astro.props as { lang: Lang };
+const t = content[lang].common;
+const journal = await journalUrl(lang); // null tant qu'aucun article n'est publié
+const { address: a, phone } = property;
+const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
+---
+<footer>
+  <div class="wrap">
+    <div class="id">
+      <Wordmark />
+      <p>{t.footerLine}</p>
+    </div>
+    <address>
+      <p>{a.street}<br />{a.postalCode} {a.city}, {t.france}</p>
+      <p><a href={`tel:${phone.e164}`} data-event="phone_click">{phoneLabel}</a></p>
+      <p><a href={property.mapsUrl} target="_blank" rel="noopener" data-event="directions_click">{t.directions}<span class="sr-only"> ({t.newTab})</span></a></p>
+    </address>
+    <nav aria-label={t.footerVisit}>
+      <ul>
+        {(['rooms', 'nerac', 'guide', 'info', 'contact'] as const).map((k) => <li><a href={url(k, lang)}>{t.nav[k]}</a></li>)}
+        {legalPages.length > 0 && (['legal', 'privacy'] as const).map((k) => <li><a href={url(k, lang)}>{content[lang][k].nav}</a></li>)}
+        {ga4Id && <li><button type="button" data-consent>{content[lang].consent.manage}</button></li>}
+        {journal && <li><a href={journal}>{content[lang].journal.title}</a></li>}
+      </ul>
+    </nav>
+    <nav aria-label={t.footerBook}>
+      <ul>
+        <li><a href={url('book', lang)}>{t.nav.book}</a></li>
+        {Object.entries(bookingLinks).map(([id, p]) => (
+          <li><a href={p.url[lang]} target="_blank" rel="noopener" data-event="booking_click" data-platform={id}>{p.label}<span class="sr-only"> ({t.newTab})</span></a></li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</footer>
+<style>
+  footer { background: var(--ink); color: #ebe5d8; padding-block: clamp(3rem, 6vw, 5rem); }
+  .wrap { display: grid; gap: 2.5rem; }
+  .id p { margin-top: 1rem; max-width: 17rem; }
+  address { font-style: normal; }
+  address p { padding-block: 0.3rem; }
+  a { display: inline-block; padding-block: 0.3rem; text-decoration-color: #8b8676; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0.3rem 0; text-decoration: underline; text-decoration-color: #8b8676; text-underline-offset: 0.22em; cursor: pointer; }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline-color: var(--beige); }
+  @media (min-width: 48rem) { .wrap { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 62rem) { .wrap { grid-template-columns: 2fr 1.4fr 1fr 1fr; } }
+</style>

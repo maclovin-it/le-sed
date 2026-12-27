@@ -1,0 +1,45 @@
+---
+import BookingPicker from '~/components/BookingPicker.astro';
+import Photo from '~/components/Photo.astro';
+import { content } from '~/content';
+import { url, type Lang } from '~/lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const c = content[lang];
+const t = c.book;
+---
+<div class="wrap top">
+  <div>
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.intro}</p>
+    </div>
+    <BookingPicker lang={lang} chooseRoom />
+  </div>
+  <div class="cover"><Photo id="gueyze-lumiere" lang={lang} priority sizes="(min-width: 62rem) 70vw, 100vw" /></div>
+</div>
+<section class="wrap section how">
+  <h2>{t.stepsTitle}</h2>
+  <div>
+    <ol>{t.steps.map((s) => <li>{s}</li>)}</ol>
+    <p class="soft">{t.note}</p>
+    <p class="hesitate">{t.hesitate} <a href={url('rooms', lang)}>{t.compare}</a></p>
+  </div>
+</section>
+<style>
+  .page-head { padding-bottom: 2rem; }
+  .page-head h1 { max-width: 12ch; }
+  .top { display: grid; gap: 2.5rem; }
+  .cover { aspect-ratio: 4 / 5; }
+  .cover :global(img) { object-position: 38% 50%; }
+  .how { display: grid; gap: 1.75rem 4rem; }
+  ol { counter-reset: s; }
+  ol li { counter-increment: s; display: grid; grid-template-columns: 2.75rem 1fr; padding-block: 1.1rem; border-top: 1px solid var(--beige); align-items: baseline; }
+  ol li::before { content: counter(s); font: 500 1.6rem/1 var(--serif); color: var(--clay-text); }
+  .soft { margin-top: 1.25rem; max-width: 40rem; }
+  .hesitate { margin-top: 1.25rem; }
+  @media (min-width: 62rem) {
+    .top { grid-template-columns: 7fr 5fr; column-gap: clamp(3rem, 6vw, 6rem); }
+    .cover { margin-top: 2.5rem; aspect-ratio: 5 / 6; }
+    .how { grid-template-columns: 4fr 7fr; }
+  }
+</style>

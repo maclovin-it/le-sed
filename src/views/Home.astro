@@ -1,0 +1,155 @@
+---
+import Host from '~/components/Host.astro';
+import BookingBand from '~/components/BookingBand.astro';
+import Photo from '~/components/Photo.astro';
+import Reviews from '~/components/Reviews.astro';
+import TownMap from '~/components/TownMap.astro';
+import { content } from '~/content';
+import { getRoom } from '~/data/rooms';
+import { url, type Lang } from '~/lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const c = content[lang];
+const t = c.home;
+// Le baldaquin en grand, les trois autres chambres à côté, dans la hauteur d'une seule photo.
+const mosaic = [
+  { slug: 'gueyze', pos: '56% 50%', sizes: '(min-width: 48rem) 85vw, 80vw' },
+  { slug: 'lys', pos: '30% 65%', sizes: '(min-width: 48rem) 30vw, 65vw' },
+  { slug: 'padere', pos: '50% 72%', sizes: '(min-width: 48rem) 20vw, 46vw' },
+  { slug: 'baron', pos: '25% 65%', sizes: '(min-width: 48rem) 30vw, 65vw' },
+] as const;
+---
+<section class="hero">
+  <div class="intro">
+    <h1>{t.h1}</h1>
+    <p class="text">{t.intro}</p>
+    <div class="actions" data-cta>
+      <a class="button" href={url('book', lang)}>{c.common.availability}</a>
+      <a class="button ghost" href={url('rooms', lang)}>{t.secondary}</a>
+    </div>
+  </div>
+  <figure>
+    <div class="cover"><Photo id="quais" lang={lang} priority sizes="(min-width: 62rem) 100vw, 120vw" /></div>
+    <figcaption class="caption">{t.heroCaption}</figcaption>
+  </figure>
+</section>
+
+<ul class="facts wrap">{t.facts.map((f) => <li>{f}</li>)}</ul>
+
+<section class="section wrap rooms">
+  <ul class="mosaic">
+    {mosaic.map(({ slug, pos, sizes }) => {
+      const r = getRoom(slug);
+      return (
+        <li class={slug} style={`--pos:${pos}`}>
+          <a class="cover" href={url(`room:${slug}`, lang)}><Photo id={r.cover} lang={lang} sizes={sizes} /><span>{r.name}</span></a>
+        </li>
+      );
+    })}
+  </ul>
+  <div>
+    <h2>{t.roomsTitle}</h2>
+    <p class="lead">{t.roomsIntro}</p>
+    <div class="actions" data-cta>
+      <a class="button" href={url('rooms', lang)}>{t.secondary}</a>
+      <a class="button ghost" href={url('book', lang)}>{c.common.availability}</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap place">
+  <div class="cover facade"><Photo id="facade" lang={lang} sizes="(min-width: 62rem) 38vw, 100vw" /></div>
+  <div class="place-text">
+    <h2>{t.placeTitle}</h2>
+    <div class="prose">{t.place.map((p) => <p>{p}</p>)}</div>
+    <a class="link" href={url('nerac', lang)}>{t.placeCta}</a>
+    <div class="map"><TownMap lang={lang} /></div>
+  </div>
+</section>
+
+<div class="band-space"><Reviews lang={lang} /></div>
+
+<section class="wrap stay">
+  <figure>
+    <Photo id="vieux-pont" lang={lang} sizes="(min-width: 62rem) 56vw, 100vw" />
+    <figcaption class="caption">{t.bridgeCaption}</figcaption>
+  </figure>
+  <div>
+    <h2>{t.stayTitle}</h2>
+    <dl>
+      {t.stay.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+    <p class="more"><a class="link" href={url('guide', lang)}>{t.guideCta}</a><a class="link" href={url('info', lang)}>{t.stayCta}</a></p>
+  </div>
+</section>
+
+<Host lang={lang} />
+<BookingBand lang={lang} />
+
+<style>
+  .hero { display: grid; }
+  .text { max-width: 31rem; }
+  .actions { display: grid; gap: 0.75rem; margin-top: 2rem; max-width: 22rem; }
+  /* Mobile : le titre, puis la photo tout de suite, puis le texte et les boutons. */
+  @media (max-width: 61.99rem) {
+    .intro { display: contents; }
+    .intro > * { margin-inline: var(--gutter); }
+    .hero h1 { order: 1; font-size: clamp(2.15rem, 9.4vw, 3.5rem); padding-block: 1.25rem 1.1rem; }
+    .hero figure { order: 2; position: relative; }
+    .hero .text { order: 3; margin-top: 1.25rem; }
+    .hero .actions { order: 4; margin-top: 1.25rem; gap: 0.6rem; max-width: none; }
+  }
+  .hero .caption { position: absolute; left: 0; bottom: 0; margin: 0; padding: 0.7rem 1.1rem 0.5rem; background: var(--ivory); }
+  .hero .cover { aspect-ratio: 5 / 4; }
+  .hero :global(img) { object-position: 62% 50%; }
+  @media (min-width: 62rem) {
+    .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: min(calc(100svh - var(--header) - 4.75rem), 48rem); }
+    .intro { align-self: center; padding: 2.5rem clamp(2rem, 4vw, 4rem) 2.5rem max(var(--gutter), calc((100vw - 96rem) / 2 + var(--gutter))); }
+    .hero figure { position: relative; }
+    .hero .cover { position: absolute; inset: 0; aspect-ratio: auto; }
+    .hero h1 { font-size: clamp(2.75rem, 4.3vw, 4.5rem); }
+    .hero .text { margin-top: 1.75rem; }
+    .hero .actions { display: flex; flex-wrap: wrap; max-width: none; }
+  }
+
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1.5rem; padding-block: 1.6rem; font-weight: 500; line-height: 1.35; }
+  @media (min-width: 62rem) { .facts { display: flex; justify-content: space-between; } }
+  .facts + .section { border-top: 1px solid var(--beige); }
+
+  .place { display: grid; gap: 2.5rem; }
+  .facade { aspect-ratio: 1; }
+  .facade :global(img) { object-position: 50% 48%; }
+  .place-text h2 { margin-bottom: 1.5rem; }
+  .place-text .link { margin-top: 0.75rem; }
+  .map { margin-top: 2.5rem; }
+  @media (min-width: 62rem) {
+    .place { grid-template-columns: 5fr 6fr; column-gap: clamp(3rem, 7vw, 7rem); }
+    .facade { aspect-ratio: auto; position: relative; }
+    /* Plan recadré autour du Sed’ : il fixe, avec le texte, la hauteur de la photo. */
+    .map :global(.map) { aspect-ratio: 1134 / 550; }
+    .map :global(.sheet) { margin-top: -23.4%; }
+    .facade :global(picture) { position: absolute; inset: 0; }
+  }
+
+  .rooms { display: grid; gap: 2rem; align-items: center; }
+  .mosaic { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 0.5rem; aspect-ratio: 5 / 4; }
+  .mosaic li { min-width: 0; min-height: 0; }
+  .mosaic .cover { position: relative; display: block; height: 100%; }
+  .mosaic .cover :global(img) { object-position: var(--pos); }
+  .mosaic span { position: absolute; left: 0; bottom: 0; padding: 0.35rem 0.8rem 0.2rem; background: var(--ivory); font: 500 1.2rem/1.25 var(--serif); }
+  .mosaic a:hover span { text-decoration: underline; text-decoration-color: var(--clay); text-decoration-thickness: 2px; }
+  @media (min-width: 48rem) {
+    .mosaic { grid-template: repeat(3, 1fr) / 2fr 1fr; gap: 0.75rem; }
+    .mosaic .gueyze { grid-row: 1 / -1; }
+    .mosaic .gueyze span { font-size: 1.6rem; padding: 0.5rem 1.1rem 0.35rem; }
+  }
+  .rooms .lead { margin-top: 1.5rem; }
+  @media (min-width: 62rem) { .rooms { grid-template-columns: 7fr 5fr; column-gap: clamp(3rem, 5vw, 5rem); } }
+
+  .band-space { padding-block: var(--space); }
+  .stay { display: grid; gap: 2.5rem; padding-bottom: var(--space); }
+  dl { margin: 1.75rem 0 1rem; }
+  dl div { display: grid; grid-template-columns: 6.5rem 1fr; gap: 1rem; padding-block: 1rem; border-top: 1px solid var(--beige); }
+  dt { font-weight: 500; }
+  .more { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+  @media (min-width: 62rem) { .stay { grid-template-columns: 7fr 5fr; column-gap: clamp(3rem, 5vw, 5rem); align-items: center; } }
+</style>

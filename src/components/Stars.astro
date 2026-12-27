@@ -1,0 +1,14 @@
+---
+/** Étoiles décoratives, remplies au prorata. La note est toujours écrite à côté. */
+const { ratio } = Astro.props as { ratio: number };
+const star = 'M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 15l-5.2 2.8 1-5.9L1.5 7.8l5.9-.8z';
+const shapes = [0, 1, 2, 3, 4].map((i) => ({ x: i * 22, fill: Math.min(1, Math.max(0, ratio * 5 - i)) }));
+---
+<svg viewBox="0 0 108 20" width="108" height="20" aria-hidden="true">
+  {shapes.map(({ x, fill }) => (
+    <g transform={`translate(${x})`}>
+      <path d={star} fill="none" stroke="var(--clay-text)" />
+      {fill > 0 && <path d={star} fill="var(--clay-text)" style={`clip-path: inset(0 ${(100 - fill * 100).toFixed(1)}% 0 0)`} />}
+    </g>
+  ))}
+</svg>

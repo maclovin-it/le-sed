@@ -1,0 +1,33 @@
+---
+import { content } from '~/content';
+import { bookingLinks, type Platform } from '~/data/bookingLinks';
+import { rooms, type RoomSlug } from '~/data/rooms';
+import type { Lang } from '~/lib/i18n';
+import { platformUrl } from '~/lib/platformUrl';
+
+interface Props { lang: Lang; room?: RoomSlug; inverse?: boolean; /** Joint les liens de toutes les chambres, pour le choix de la page Réserver. */ allRooms?: boolean }
+const { lang, room, inverse = false, allRooms = false } = Astro.props;
+const t = content[lang].common;
+const platforms = (Object.keys(bookingLinks) as Platform[]).flatMap((id) => {
+  const href = platformUrl(id, lang, room);
+  if (!href) return [];
+  const all = Object.fromEntries([[room ?? '', href], ...(allRooms ? rooms.map((r) => [r.slug, platformUrl(id, lang, r.slug)]) : [])]);
+  return [{ id, href, all, label: bookingLinks[id].label }];
+});
+---
+<ul class:list={['platforms', { inverse }]} data-cta>
+  {platforms.map((p) => (
+    <li>
+      <a class="button" href={p.href} target="_blank" rel="noopener" data-event="booking_click" data-platform={p.id} data-room={room} data-links={JSON.stringify(p.all)}>
+        {t.bookOn} {p.label}<span class="sr-only"> ({t.newTab})</span>
+      </a>
+    </li>
+  ))}
+</ul>
+<style>
+  .platforms { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  @media (max-width: 35rem) { li, .button { width: 100%; } }
+  .inverse .button { background: var(--ivory); color: var(--ink); }
+  .inverse .button:hover { background: var(--beige); }
+  .inverse .button:focus-visible { outline-color: var(--ivory); }
+</style>

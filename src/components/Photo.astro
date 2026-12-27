@@ -1,0 +1,29 @@
+---
+import { Picture } from 'astro:assets';
+import { getPhoto, type PhotoId } from '~/data/photos';
+import type { Lang } from '~/lib/i18n';
+
+interface Props {
+  id: PhotoId;
+  lang: Lang;
+  sizes: string;
+  priority?: boolean;
+  /** Vide lorsque la photo est décorative au sein d'un lien déjà nommé. */
+  alt?: string;
+}
+const { id, lang, sizes, priority = false, alt } = Astro.props;
+const photo = getPhoto(id, lang);
+const widths = [480, 768, 1080, 1440, 1920].filter((w) => w < photo.src.width);
+if (photo.src.width <= 1920) widths.push(photo.src.width);
+---
+<Picture
+  src={photo.src}
+  alt={alt ?? photo.alt}
+  widths={widths}
+  sizes={sizes}
+  formats={['avif']}
+  fallbackFormat="webp"
+  loading={priority ? 'eager' : 'lazy'}
+  fetchpriority={priority ? 'high' : 'auto'}
+  decoding={priority ? 'sync' : 'async'}
+/>

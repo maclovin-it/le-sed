@@ -1,0 +1,58 @@
+---
+import BookingBand from '~/components/BookingBand.astro';
+import Photo from '~/components/Photo.astro';
+import TownMap from '~/components/TownMap.astro';
+import { content } from '~/content';
+import { property } from '~/data/property';
+import { url, type Lang } from '~/lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const c = content[lang];
+const t = c.info;
+---
+<div class="wrap page-head">
+  <h1>{t.h1}</h1>
+  <p class="lead">{t.intro}</p>
+</div>
+<div class="wrap main">
+  <div>
+    <dl>{t.items.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <a class="link" href={url('guide', lang)}>{c.home.guideCta}</a>
+  </div>
+  <div class="cover"><Photo id="entree" lang={lang} priority sizes="(min-width: 62rem) 36vw, 92vw" /></div>
+</div>
+<section class="wrap section faq">
+  <h2>{t.faqTitle}</h2>
+  <div>{t.faq.map(([q, a]) => <div class="qa"><h3>{q}</h3><p>{a}</p></div>)}</div>
+</section>
+<div class="wrap map">
+  <TownMap lang={lang} />
+  <div>
+    <h2>{c.common.address}</h2>
+    <p>{property.name}<br />{property.address.street}<br />{property.address.postalCode} {property.address.city}, {c.common.france}</p>
+  <a class="button" href={property.mapsUrl} target="_blank" rel="noopener" data-event="directions_click">{c.common.directions}<span class="sr-only"> ({c.common.newTab})</span></a>
+  </div>
+</div>
+<BookingBand lang={lang} />
+<style>
+  .main { display: grid; gap: 2.5rem; }
+  dl div { padding-block: 1.35rem; border-top: 1px solid var(--beige); display: grid; gap: 0.25rem 2rem; }
+  dt { font: 500 1.6rem/1.2 var(--serif); }
+  .cover { aspect-ratio: 4 / 5; }
+  .cover :global(img) { object-position: 50% 45%; }
+  .faq { display: grid; gap: 1.5rem 4rem; }
+  .qa { padding-block: 1.35rem; border-top: 1px solid var(--beige); }
+  .qa h3 { font: 500 1.125rem/1.4 var(--sans); }
+  .qa p { margin-top: 0.35rem; max-width: 38rem; }
+  .map { padding-bottom: var(--space); }
+  .map > div { margin-top: 2rem; }
+  .map p { margin-top: 1rem; }
+  .map .button { margin-top: 1.5rem; }
+  @media (min-width: 62rem) {
+    .main { grid-template-columns: 7fr 4fr; column-gap: clamp(3rem, 7vw, 7rem); align-items: start; }
+    dl div { grid-template-columns: 11rem 1fr; align-items: baseline; }
+    .faq { grid-template-columns: 4fr 7fr; }
+    .faq h2 { position: sticky; top: 7.5rem; align-self: start; }
+    .map { display: grid; grid-template-columns: 7fr 4fr; column-gap: clamp(3rem, 7vw, 7rem); align-items: center; }
+    .map > div { margin-top: 0; }
+  }
+</style>

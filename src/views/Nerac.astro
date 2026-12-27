@@ -1,0 +1,68 @@
+---
+import BookingBand from '~/components/BookingBand.astro';
+import Photo from '~/components/Photo.astro';
+import TownMap from '~/components/TownMap.astro';
+import { content } from '~/content';
+import { url, type Lang, type PageKey } from '~/lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const c = content[lang];
+const t = c.nerac;
+---
+<div class="wrap page-head">
+  <h1>{t.h1}</h1>
+  <p class="lead">{t.intro}</p>
+</div>
+<div class="wrap"><Photo id="quais" lang={lang} priority sizes="(min-width: 96rem) 87rem, 92vw" /></div>
+
+<section class="wrap section where">
+  <div>
+    <h2>{t.mapTitle}</h2>
+    <p class="lead">{t.mapText}</p>
+  </div>
+  <TownMap lang={lang} />
+</section>
+
+<div class="wrap guide">
+  {t.sections.map((s) => (
+    <section id={s.id}>
+      <h2>{s.title}</h2>
+      <div class="prose">
+        {s.text.map((p) => <p>{p}</p>)}
+        <p>{s.link.href.startsWith('page:')
+          ? <a href={url(s.link.href.slice(5) as PageKey, lang)}>{s.link.label}</a>
+          : <a href={s.link.href} target="_blank" rel="noopener">{s.link.label}<span class="sr-only"> ({c.common.newTab})</span></a>}</p>
+      </div>
+    </section>
+  ))}
+  <p class="carnet">{t.guideText} <a href={url('guide', lang)}>{c.home.guideCta}</a></p>
+</div>
+
+<section class="wrap section weekend">
+  <Photo id="vieux-pont" lang={lang} sizes="(min-width: 62rem) 48vw, 92vw" />
+  <div>
+    <h2>{t.weekendTitle}</h2>
+    {t.weekend.map(([d, text]) => <div class="day"><h3>{d}</h3><p>{text}</p></div>)}
+    <p class="caption">{t.weekendNote}</p>
+    <p class="sleep">{t.roomsTitle} <a href={url('rooms', lang)}>{t.roomsCta}</a></p>
+  </div>
+</section>
+<BookingBand lang={lang} />
+<style>
+  .page-head h1 { max-width: 20ch; }
+  .wrap > :global(picture img) { width: 100%; }
+  .where { display: grid; gap: 2.5rem; }
+  .where .lead { margin-top: 1.25rem; }
+  .guide section { display: grid; gap: 1rem 4rem; padding-block: clamp(2.25rem, 4.5vw, 4rem); border-top: 1px solid var(--beige); }
+  .guide section:nth-last-child(2) { border-bottom: 1px solid var(--beige); }
+  .carnet { padding-top: 1.75rem; }
+  .weekend { display: grid; gap: 2.5rem; }
+  .day { margin-top: 1.75rem; }
+  .day p { margin-top: 0.35rem; max-width: 34rem; }
+  .caption { margin-top: 1.5rem; }
+  .sleep { margin-top: 1.25rem; font-weight: 500; }
+  @media (min-width: 62rem) {
+    .where { grid-template-columns: 5fr 7fr; column-gap: clamp(3rem, 6vw, 6rem); align-items: center; }
+    .guide section { grid-template-columns: 5fr 7fr; column-gap: clamp(3rem, 6vw, 6rem); }
+    .weekend { grid-template-columns: 6fr 5fr; column-gap: clamp(3rem, 6vw, 6rem); align-items: center; }
+  }
+</style>

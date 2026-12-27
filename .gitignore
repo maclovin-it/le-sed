@@ -1,0 +1,44 @@
+# Dépendances et fichiers générés
+node_modules/
+dist/
+.astro/
+.vercel/
+*.log
+
+# Secrets et réglages locaux
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+id_*
+credentials*.json
+*.key
+*.ics
+.claude/
+.vscode/
+.idea/
+
+# Système
+.DS_Store
+* 2.*
+
+# Photographies originales : jamais publiées ni versionnées
+photos-originales/
+Baron/
+
+# Archives, audits et captures
+sauvegardes/
+audit-externe/
+*.zip
+*.tar.gz
+
+# Notes internes : conservées sur l'ordinateur, le dépôt est public
+/*.md
+!/README.md
+/scripts/prepare-photos.mjs
+
+# Captures d'écran
+captures/
+*capture*
+*screenshot*

@@ -1,0 +1,32 @@
+---
+import { content } from '~/content';
+import { property } from '~/data/property';
+import type { Lang } from '~/lib/i18n';
+import { ga4Id } from '~/lib/publication';
+const { lang, kind } = Astro.props as { lang: Lang; kind: 'legal' | 'privacy' };
+const c = content[lang];
+const t = c[kind];
+const l = property.legal.value;
+if (!l) throw new Error('Pages légales demandées sans property.legal.');
+const values: Record<string, string> = {
+  publisher: l.publisher, status: l.status, address: l.address, email: l.email, director: l.director,
+  siret: l.siret ? `SIRET ${l.siret}. ` : '', phone: lang === 'fr' ? property.phone.fr : property.phone.intl,
+  hostName: l.host.name, hostAddress: l.host.address, hostPhone: l.host.phone,
+};
+const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k: string) => {
+  if (values[k] === undefined) throw new Error(`Mention légale inconnue : ${k}`);
+  return values[k];
+});
+const sections = kind === 'privacy' ? [...t.sections, ga4Id ? c.privacy.audience : c.privacy.noAudience] : t.sections;
+---
+<div class="wrap page-head"><h1>{t.h1}</h1></div>
+<div class="wrap body">
+  {sections.map(([title, text]) => <section><h2>{title}</h2><p>{fill(text!)}</p></section>)}
+</div>
+<style>
+  .page-head { padding-bottom: 1.5rem; }
+  .body { padding-bottom: var(--space); max-width: 96rem; }
+  section { padding-block: 1.5rem; border-top: 1px solid var(--beige); }
+  h2 { font-size: clamp(1.6rem, 2.2vw, 2rem); }
+  p { margin-top: 0.5rem; max-width: 42rem; }
+</style>

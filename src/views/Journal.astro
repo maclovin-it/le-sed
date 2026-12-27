@@ -1,0 +1,50 @@
+---
+import { render } from 'astro:content';
+import Base from '~/layouts/Base.astro';
+import { content } from '~/content';
+import { url, type Lang } from '~/lib/i18n';
+import { alternates, postUrl, posts, type Post } from '~/lib/journal';
+const { lang, post } = Astro.props as { lang: Lang; post?: Post };
+const c = content[lang];
+const t = c.journal;
+const Body = post && (await render(post)).Content;
+const list = post ? [] : await posts(lang);
+const fmt = (d: Date) => d.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+const meta = post ? { title: `${post.data.title} – Le Sed’`, description: post.data.description } : t.meta;
+const links = await alternates(post);
+const crumbs = [{ label: t.title, href: lang === 'fr' ? '/journal/' : '/en/journal/' }];
+if (post) crumbs.push({ label: post.data.title, href: postUrl(post) });
+---
+<Base lang={lang} page={null} title={meta.title} description={meta.description} article={{ links, crumbs, post: post && { title: post.data.title, date: post.data.date, updated: post.data.updated } }}>
+  <div class="wrap page-head">
+    <h1>{post ? post.data.title : t.title}</h1>
+    {post ? (
+      <p class="soft dates">{t.published} <time datetime={post.data.date.toISOString().slice(0, 10)}>{fmt(post.data.date)}</time>{post.data.updated && <>. {t.updated} <time datetime={post.data.updated.toISOString().slice(0, 10)}>{fmt(post.data.updated)}</time></>}</p>
+    ) : <p class="lead">{t.intro}</p>}
+  </div>
+  <div class="wrap content">
+    {Body && <div class="md"><Body /></div>}
+    {list.map((p) => (
+      <article>
+        <h2><a href={postUrl(p)}>{p.data.title}</a></h2>
+        <p class="soft">{fmt(p.data.date)}</p>
+        <p>{p.data.description}</p>
+      </article>
+    ))}
+    <p class="stay"><a class="button" href={url('rooms', lang)}>{t.stay}</a></p>
+  </div>
+</Base>
+<style>
+  .page-head h1 { max-width: 20ch; }
+  .dates { margin-top: 1.25rem; }
+  .content { padding-bottom: var(--space); }
+  article { padding-block: 2rem; border-top: 1px solid var(--beige); max-width: 46rem; }
+  article h2 { font-size: clamp(1.65rem, 2.4vw, 2.2rem); }
+  article a { text-decoration-color: var(--clay); }
+  .md { max-width: 42rem; font-size: 1.125rem; }
+  .md :global(* + *) { margin-top: 1.15em; }
+  .md :global(h2) { font-size: clamp(1.7rem, 2.6vw, 2.3rem); margin-top: 1.6em; }
+  .md :global(ul) { list-style: disc; padding-left: 1.25em; }
+  .md :global(li + li) { margin-top: 0.4em; }
+  .stay { margin-top: 3rem; }
+</style>

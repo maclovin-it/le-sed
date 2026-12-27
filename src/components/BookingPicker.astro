@@ -1,0 +1,99 @@
+---
+import { content } from '~/content';
+import { rooms, type RoomSlug } from '~/data/rooms';
+import type { Lang } from '~/lib/i18n';
+import PlatformLinks from './PlatformLinks.astro';
+
+/**
+ * Dates et voyageurs, transmis aux liens Booking et Airbnb. Aucune disponibilité n'est connue ni affichée.
+ * Sans JavaScript, les champs disparaissent et les liens simples restent.
+ */
+interface Props { lang: Lang; room?: RoomSlug; inverse?: boolean; chooseRoom?: boolean }
+const { lang, room, inverse = false, chooseRoom = false } = Astro.props;
+const t = content[lang].booking;
+// Simple critère de recherche. Sur une fiche, il s'arrête à la capacité dès qu'elle est confirmée.
+const max = room ? (rooms.find((r) => r.slug === room)!.capacity.value ?? 4) : 8;
+const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, needDeparture: t.needDeparture, order: t.order, transfer: t.transfer };
+---
+<form class:list={['picker', { inverse }]} data-texts={JSON.stringify(texts)} data-lang={lang}>
+  <div class="fields">
+    <label>{t.arrival}<input type="date" name="arrival" autocomplete="off" /></label>
+    <label>{t.departure}<input type="date" name="departure" autocomplete="off" /></label>
+    <label>{t.guests}
+      <select name="guests">{Array.from({ length: max }, (_, i) => i + 1).map((n) => <option value={n} selected={n === 2}>{n}</option>)}</select>
+    </label>
+    {chooseRoom && (
+      <label>{t.room}
+        <select name="room"><option value="">{t.anyRoom}</option>{rooms.filter((r) => r.published).map((r) => <option value={r.slug}>{r.name}</option>)}</select>
+      </label>
+    )}
+  </div>
+  <p class="status" role="status"></p>
+  {!room && <p class="group" hidden>{t.group}</p>}
+  <PlatformLinks lang={lang} room={room} inverse={inverse} allRooms={chooseRoom} />
+  <p class="note">{t.note}</p>
+</form>
+<script>
+  import type { Platform } from '~/data/bookingLinks';
+  import { withStay } from '~/lib/platformUrl';
+
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const plus = (day: string, n: number) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return iso(new Date(y!, m! - 1, d! + n));
+  };
+  const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+  document.querySelectorAll<HTMLFormElement>('form.picker').forEach((form) => {
+    const t = JSON.parse(form.dataset.texts!);
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement & HTMLSelectElement;
+    const [arrival, departure, guests, room] = ['arrival', 'departure', 'guests', 'room'].map(field) as unknown as [HTMLInputElement, HTMLInputElement, HTMLSelectElement, HTMLSelectElement | null];
+    const status = form.querySelector('.status')!;
+    const links = [...form.querySelectorAll<HTMLAnchorElement>('a[data-links]')];
+    const today = iso(new Date());
+    arrival.min = today;
+    departure.min = plus(today, 1);
+
+    const group = form.querySelector<HTMLElement>('.group');
+
+    const update = () => {
+      if (group) group.hidden = Number(guests.value) <= 2 || Boolean(room?.value);
+      const [from, to] = [arrival.value, departure.value];
+      departure.min = plus(from || today, 1);
+      const ok = Boolean(from && to && from >= today && time(to) > time(from));
+      links.forEach((a) => {
+        const known: Record<string, string> = JSON.parse(a.dataset.links!);
+        const slug = room ? room.value : (a.dataset.room ?? '');
+        const href = known[slug];
+        a.parentElement!.hidden = !href;
+        if (room) a.dataset.room = slug;
+        if (href) a.href = ok ? withStay(href, a.dataset.platform as Platform, { arrival: from, departure: to, guests: guests.value }) : href;
+      });
+      if (ok) {
+        const n = Math.round((time(to) - time(from)) / 864e5);
+        const day = (v: string) => new Date(time(v)).toLocaleDateString(form.dataset.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+        status.textContent = `${day(from)} – ${day(to)}, ${(n > 1 ? t.nights : t.night).replace('%', n)} : ${t.transfer}`;
+      } else status.textContent = from && to ? t.order : from ? t.needDeparture : to ? t.needArrival : '';
+    };
+    form.addEventListener('change', update);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    update(); // Le navigateur restaure parfois les champs au retour arrière.
+    addEventListener('pageshow', update);
+  });
+</script>
+<style>
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; max-width: 40rem; }
+  label { display: grid; gap: 0.3rem; font-size: 0.9375rem; font-weight: 500; min-width: 0; }
+  input, select {
+    width: 100%; min-width: 0; height: 3.25rem; padding: 0 0.85rem; font: 400 1rem/1.2 var(--sans); color: var(--ink);
+    background: #fffdf8; border: 1px solid #857e6c; border-radius: 0; -webkit-appearance: none; appearance: none;
+  }
+  select { background: #fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23292923' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.9rem center / 0.75rem; padding-right: 2.25rem; }
+  .status { min-height: 1.6rem; margin: 0.6rem 0 0.9rem; font-size: 0.9375rem; font-weight: 500; }
+  .group { margin-bottom: 0.9rem; font-size: 0.9375rem; }
+  .note { margin-top: 1rem; font-size: 0.875rem; line-height: 1.5; max-width: 38rem; color: var(--ink-soft); }
+  .inverse .note { color: inherit; }
+  .inverse :is(input, select):focus-visible { outline-color: var(--ivory); }
+  @media (scripting: none) { .fields, .status { display: none; } }
+  @media (min-width: 48rem) { .fields { grid-template-columns: 1fr 1fr 7rem; } .fields:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; } }
+</style>

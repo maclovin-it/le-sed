@@ -1,0 +1,22 @@
+---
+import { content } from '~/content';
+import type { Lang } from '~/lib/i18n';
+import BookingPicker from './BookingPicker.astro';
+const { lang } = Astro.props as { lang: Lang };
+const t = content[lang].booking;
+---
+<section class="band">
+  <div class="wrap">
+    <h2>{t.title}</h2>
+    <div>
+      <p>{t.text}</p>
+      <BookingPicker lang={lang} inverse />
+    </div>
+  </div>
+</section>
+<style>
+  .band { background: var(--olive); color: var(--ivory); padding-block: clamp(3.5rem, 7vw, 6.5rem); }
+  .wrap { display: grid; gap: 1.75rem 4rem; }
+  p { max-width: 36rem; margin-bottom: 1.5rem; }
+  @media (min-width: 62rem) { .wrap { grid-template-columns: 5fr 6fr; } }
+</style>

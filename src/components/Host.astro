@@ -1,0 +1,18 @@
+---
+/** Présentation de l'hôte : absente du site tant que property.hostApproved n'est pas confirmé. */
+import { content } from '~/content';
+import { property } from '~/data/property';
+import type { Lang } from '~/lib/i18n';
+const { lang } = Astro.props as { lang: Lang };
+const t = content[lang].host;
+---
+{property.hostApproved.value && (
+  <section class="wrap host">
+    <h2>{t.title}</h2>
+    <div class="prose lead">{t.text.map((p) => <p>{p}</p>)}</div>
+  </section>
+)}
+<style>
+  .host { display: grid; gap: 1.5rem 4rem; padding-bottom: var(--space); }
+  @media (min-width: 62rem) { .host { grid-template-columns: 5fr 7fr; column-gap: clamp(3rem, 5vw, 5rem); } }
+</style>

@@ -1,0 +1,41 @@
+---
+import { content } from '~/content';
+import type { Lang } from '~/lib/i18n';
+/** Plan statique dessiné à partir d'OpenStreetMap : aucune carte tierce chargée. */
+const { lang } = Astro.props as { lang: Lang };
+const { map, common } = content[lang];
+const l = map.labels;
+---
+<figure>
+  <div class="map"><div class="sheet">
+    <img src="/plan-nerac.svg" width="1134" height="913" alt={map.alt} loading="lazy" decoding="async" />
+    <svg viewBox="0 0 1134 913" aria-hidden="true">
+      <g class="place">
+        <text x="684" y="330">{l.bridge}</text>
+        <text x="596" y="742">{l.newBridge}</text>
+        <text x="372" y="722" text-anchor="end">{l.castle}</text>
+        <text x="406" y="560" text-anchor="middle">{l.church}</text>
+      </g>
+      <text class="area" x="905" y="395" text-anchor="middle">{l.area}</text>
+      <text class="water" transform="translate(546 655) rotate(-81)">{l.river}</text>
+      <text class="water park" x="700" y="884">{l.park} ↓</text>
+      <circle cx="641" cy="472" r="13" />
+      <text class="sed" x="664" y="486">Le Sed’</text>
+    </svg>
+  </div></div>
+  <figcaption class="caption">
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{map.credit}<span class="sr-only"> ({common.newTab})</span></a>
+  </figcaption>
+</figure>
+<style>
+  .map { overflow: hidden; }
+  .sheet { position: relative; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  text { font-family: var(--sans); fill: var(--ink); paint-order: stroke; stroke: #f8f5ee; stroke-width: 7; stroke-linejoin: round; }
+  .place text { font-size: 25px; font-weight: 500; }
+  .area { font: 500 italic 40px var(--serif); font-size: 42px; }
+  .water { font-size: 23px; stroke: none; fill: #34463f; }
+  .sed { font: 700 46px var(--serif); }
+  circle { fill: var(--clay); stroke: var(--ivory); stroke-width: 5; }
+  @media (max-width: 40rem) { .sheet { width: 135%; margin-left: -12%; } .sheet img { max-width: none; width: 100%; } .area { transform: translate(-90px, 0); } .park { transform: translate(-140px, 0); } .place text { font-size: 32px; } .water { font-size: 30px; } .sed { font-size: 60px; } .area { font-size: 50px; } }
+</style>

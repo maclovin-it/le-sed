@@ -1,0 +1,20 @@
+---
+import { content } from '~/content';
+import type { Lang } from '~/lib/i18n';
+export interface Crumb { label: string; href: string }
+interface Props { lang: Lang; crumbs: Crumb[] }
+const { lang, crumbs } = Astro.props;
+---
+<nav class="wrap" aria-label={content[lang].common.breadcrumb}>
+  <ol>
+    {crumbs.map((c, i) => (
+      <li>{i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>
+    ))}
+  </ol>
+</nav>
+<style>
+  nav { padding-top: 1.5rem; }
+  ol { display: flex; flex-wrap: wrap; align-items: baseline; font-size: 0.9375rem; color: var(--ink-soft); }
+  li + li::before { content: '/'; padding-inline: 0.6rem; color: var(--clay-text); }
+  a { padding-block: 0.4rem; display: inline-block; }
+</style>

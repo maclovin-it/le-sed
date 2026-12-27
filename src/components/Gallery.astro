@@ -1,0 +1,107 @@
+---
+import { getImage } from 'astro:assets';
+import { content } from '~/content';
+import { getPhoto, type PhotoId } from '~/data/photos';
+import type { Lang } from '~/lib/i18n';
+import Photo from './Photo.astro';
+
+interface Props { photos: PhotoId[]; lang: Lang }
+const { photos, lang } = Astro.props;
+const t = content[lang].gallery;
+const items = await Promise.all(
+  photos.map(async (id) => {
+    const { src, alt } = getPhoto(id, lang);
+    const portrait = src.height > src.width;
+    const full = await getImage({ src, width: Math.min(portrait ? 1200 : 2000, src.width), format: 'webp' });
+    return { id, alt, portrait, href: full.src };
+  }),
+);
+---
+{/* Sans JavaScript, chaque vignette ouvre simplement l'image agrandie. */}
+<ul class="gallery" data-count={items.length}>
+  {items.map((p, i) => (
+    <li class:list={['cover', { portrait: p.portrait, first: i === 0 }]}>
+      <a href={p.href} data-photo={i} data-alt={p.alt}>
+        <Photo id={p.id} lang={lang} priority={i === 0} sizes={i === 0 ? '(min-width: 62rem) 68vw, 119vw' : p.portrait ? '(min-width: 62rem) 24vw, 50vw' : '(min-width: 62rem) 45vw, 90vw'} />
+        <span class="sr-only">{t.open}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+<dialog aria-label={t.title}>
+  <figure>
+    <img alt="" />
+    <figcaption aria-live="polite"></figcaption>
+  </figure>
+  <div class="controls">
+    <button type="button" data-step="-1">{t.prev}</button>
+    <button type="button" data-step="1">{t.next}</button>
+    <button type="button" data-close>{t.close}</button>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('dialog');
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-photo]')];
+  if (dialog && links.length) {
+    const img = dialog.querySelector('img')!;
+    const caption = dialog.querySelector('figcaption')!;
+    let current = 0;
+    const show = (i: number) => {
+      current = (i + links.length) % links.length;
+      const link = links[current]!;
+      img.src = link.href;
+      img.alt = '';
+      caption.textContent = `${link.dataset.alt} (${current + 1}/${links.length})`;
+    };
+    links.forEach((link, i) =>
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        show(i);
+        dialog.showModal();
+      }),
+    );
+    dialog.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.dataset.step) show(current + Number(target.dataset.step));
+      else if (target === dialog || 'close' in target.dataset) dialog.close();
+    });
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') show(current - 1);
+      if (e.key === 'ArrowRight') show(current + 1);
+    });
+    dialog.addEventListener('close', () => links[current]?.focus());
+  }
+</script>
+
+<style>
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(0.5rem, 1vw, 1rem); }
+  li { aspect-ratio: 3 / 2; overflow: hidden; }
+  li.first { grid-column: 1 / -1; }
+  li.first :global(img) { object-position: 35% 65%; }
+  li.portrait { aspect-ratio: 4 / 5; }
+  a, a :global(picture) { display: block; width: 100%; height: 100%; }
+  a:focus-visible { outline-offset: -5px; outline: 3px solid var(--ivory); box-shadow: inset 0 0 0 9px var(--ink); }
+  .gallery[data-count='5'] li:not(.first), .gallery[data-count='3'] li:not(.first) { aspect-ratio: 1; }
+  @media (min-width: 62rem) {
+    .gallery { grid-template-columns: 2.1fr 1fr 1fr; }
+    .gallery li, .gallery[data-count] li:not(.first) { aspect-ratio: auto; min-height: 0; }
+    .gallery li.first { grid-column: 1; grid-row: 1 / span 2; }
+    .gallery[data-count='5'] { grid-template-rows: repeat(2, minmax(0, 1fr)); height: min(68vh, 38rem); }
+    .gallery[data-count='3'] { grid-template-rows: minmax(0, 1fr); height: min(68vh, 38rem); }
+    .gallery[data-count='3'] li.first { grid-row: 1; }
+  }
+  dialog {
+    width: 100%; height: 100%; max-width: none; max-height: none; border: 0;
+    padding: clamp(0.75rem, 2vw, 2rem); background: var(--ink); color: var(--ivory);
+  }
+  dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1rem; }
+  figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.75rem; justify-items: center; min-height: 0; }
+  figure img { height: 100%; width: 100%; object-fit: contain; min-height: 0; }
+  figcaption { font-size: 0.9375rem; text-align: center; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+  button { font: 500 0.9375rem/1 var(--sans); min-height: 2.75rem; padding: 0 1rem; color: inherit; background: none; border: 1px solid #7d7b6d; cursor: pointer; }
+  button:hover { background: #3f3f37; }
+  dialog :focus-visible { outline-color: var(--beige); }
+</style>

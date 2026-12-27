@@ -1,0 +1,159 @@
+---
+import '~/styles/global.css';
+import { getImage } from 'astro:assets';
+import serif from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
+import sans from '@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?url';
+import Header from '~/components/Header.astro';
+import Footer from '~/components/Footer.astro';
+import Audience from '~/components/Audience.astro';
+import Breadcrumb, { type Crumb } from '~/components/Breadcrumb.astro';
+import { content } from '~/content';
+import { getPhoto } from '~/data/photos';
+import { property } from '~/data/property';
+import { getRoom, type RoomSlug } from '~/data/rooms';
+import { langs, privatePages, url, type Lang, type PageKey } from '~/lib/i18n';
+import type { PageTheme } from '~/data/guide';
+import type { Alternates } from '~/lib/journal';
+import { absolute, ga4Id, indexable, siteUrl } from '~/lib/publication';
+
+interface Props {
+  lang: Lang;
+  page: PageKey | null;
+  title: string;
+  description?: string;
+  /** Pages du journal, absentes de la table des URL. */
+  article?: { links: Alternates; crumbs: Crumb[]; post?: { title: string; date: Date; updated?: Date } };
+}
+const { lang, page, title, description, article } = Astro.props;
+const links: Alternates = page ? { fr: url(page, 'fr'), en: url(page, 'en') } : (article?.links ?? {});
+const path = links[lang];
+const t = content[lang];
+
+const crumbs: Crumb[] = [];
+if (page && page !== 'home') {
+  crumbs.push({ label: t.common.nav.home, href: url('home', lang) });
+  if (page.startsWith('room:')) {
+    crumbs.push({ label: t.common.nav.rooms, href: url('rooms', lang) });
+    crumbs.push({ label: getRoom(page.slice(5) as RoomSlug).name, href: url(page, lang) });
+  } else if (page.startsWith('guide:')) {
+    crumbs.push({ label: t.common.nav.guide, href: url('guide', lang) });
+    crumbs.push({ label: t.guide.themes[page.slice(6) as PageTheme].title, href: url(page, lang) });
+  } else if (page === 'legal' || page === 'privacy' || page === 'welcome') {
+    crumbs.push({ label: t[page].h1, href: url(page, lang) });
+  } else {
+    crumbs.push({ label: t.common.nav[page as keyof typeof t.common.nav], href: url(page, lang) });
+  }
+}
+
+if (article) crumbs.push({ label: t.common.nav.home, href: url('home', lang) }, ...article.crumbs);
+
+const canonical = path ? absolute(path) : null;
+const og = await getImage({ src: getPhoto('quais', lang).src, width: 1200, height: 630, fit: 'cover', format: 'jpeg' });
+const ogUrl = absolute(og.src);
+
+const jsonLd: object[] = [];
+if (page === 'home') {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'LodgingBusiness',
+    ...(siteUrl && { '@id': `${siteUrl}/#lodging`, url: canonical, image: [absolute(getPhoto('facade', lang).src.src)] }),
+    name: property.name,
+    description: t.home.meta.description,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: property.address.street,
+      postalCode: property.address.postalCode,
+      addressLocality: property.address.city,
+      addressRegion: property.address.region,
+      addressCountry: property.address.country,
+    },
+    geo: { '@type': 'GeoCoordinates', latitude: property.geo.lat, longitude: property.geo.lng },
+    telephone: property.phone.e164,
+    hasMap: property.mapsUrl,
+    numberOfRooms: property.roomCount.value,
+    amenityFeature: t.home.facts.map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })),
+  });
+}
+if (siteUrl && crumbs.length) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.label, item: absolute(c.href) })),
+  });
+}
+if (article?.post) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: article.post.title,
+    datePublished: article.post.date.toISOString().slice(0, 10),
+    dateModified: (article.post.updated ?? article.post.date).toISOString().slice(0, 10),
+    inLanguage: lang,
+    publisher: { '@type': 'Organization', name: property.name },
+    ...(canonical && { mainEntityOfPage: canonical }),
+  });
+}
+const hidden = page !== null && privatePages.includes(page);
+const room = page?.startsWith('room:') ? page.slice(5) : undefined;
+const showBar = page !== null && !hidden && !['book', 'legal', 'privacy'].includes(page);
+// Sur une fiche, la barre reste sur la chambre consultée.
+const barHref = room ? '#dates' : url('book', lang);
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {(!indexable || !path || hidden) && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {siteUrl && langs.map((l) => links[l] && <link rel="alternate" hreflang={l} href={absolute(links[l])} />)}
+    {siteUrl && links.fr && <link rel="alternate" hreflang="x-default" href={absolute(links.fr)} />}
+    <link rel="preload" as="font" type="font/woff2" href={serif} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={sans} crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f8f5ee" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={property.name} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:locale" content={lang === 'fr' ? 'fr_FR' : 'en_GB'} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {ogUrl && <meta property="og:image" content={ogUrl} />}
+    {ogUrl && <meta name="twitter:card" content="summary_large_image" />}
+    {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} is:inline />)}
+  </head>
+  <body class:list={{ 'has-bar': showBar }}>
+    <a class="skip button" href="#contenu">{t.common.skip}</a>
+    <Header lang={lang} page={page} otherHref={links[lang === 'fr' ? 'en' : 'fr']} />
+    <main id="contenu" tabindex="-1">
+      {crumbs.length > 0 && <Breadcrumb lang={lang} crumbs={crumbs} />}
+      <slot />
+      {showBar && <a class="bar button" href={barHref}>{t.common.availability}</a>}
+    </main>
+    <Footer lang={lang} />
+    {ga4Id && <Audience lang={lang} room={room} />}
+  </body>
+</html>
+<script>
+  // La barre mobile s'efface dès qu'un bouton de réservation est déjà visible.
+  const bar = document.querySelector('.bar');
+  const ctas = document.querySelectorAll('main [data-cta]');
+  if (bar && ctas.length) {
+    const visible = new Set<Element>();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((e) => (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
+      bar.classList.toggle('away', visible.size > 0);
+    });
+    ctas.forEach((c) => observer.observe(c));
+  }
+</script>
+<style>
+  main:focus { outline: none; }
+  .bar { display: none; }
+  @media (max-width: 61.99rem) {
+    .bar { display: flex; position: fixed; inset: auto 0 0; z-index: 15; min-height: 3.5rem; padding-block: 0.5rem max(0.5rem, env(safe-area-inset-bottom)); transition: transform 0.25s, visibility 0.25s; }
+    .bar.away { transform: translateY(100%); visibility: hidden; }
+  }
+</style>

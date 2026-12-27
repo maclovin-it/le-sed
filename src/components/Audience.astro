@@ -1,0 +1,74 @@
+---
+/** GA4, absent de toutes les pages tant que GA4_ID est vide. Rien n'est chargé ni enregistré avant l'accord du visiteur. */
+import { content } from '~/content';
+import type { Lang } from '~/lib/i18n';
+import { ga4Id } from '~/lib/publication';
+const { lang, room } = Astro.props as { lang: Lang; room?: string };
+const t = content[lang].consent;
+---
+<section class="consent" aria-label={t.title} data-id={ga4Id} data-lang={lang} data-room={room} hidden>
+  <p>{t.text}</p>
+  <div>
+    <button type="button" class="button" data-choice="yes">{t.accept}</button>
+    <button type="button" class="button" data-choice="no">{t.refuse}</button>
+  </div>
+</section>
+<script>
+  type Params = Record<string, string | undefined>;
+  const box = document.querySelector<HTMLElement>('.consent');
+  if (box?.dataset.id) {
+    const { id, lang, room } = box.dataset;
+    const KEY = 'mesure-audience';
+    const layer = ((window as unknown as { dataLayer: unknown[] }).dataLayer ??= []);
+    // gtag.js attend l'objet `arguments`, pas un tableau.
+    function gtag(..._args: unknown[]) { layer.push(arguments); }
+    let on = false;
+    const send = (event: string, params: Params) => on && gtag('event', event, { ...params, locale: lang, page_path: location.pathname });
+    const start = () => {
+      if (on) return;
+      on = true;
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+      document.head.append(s);
+      gtag('js', new Date());
+      gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+      if (room) send('room_view', { room_slug: room });
+    };
+    // Un clic sortant n'est pas une réservation : jamais d'événement « purchase ».
+    document.addEventListener('click', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-event]');
+      if (el) send(el.dataset.event!, { platform: el.dataset.platform, room_slug: el.dataset.room || undefined, place: el.dataset.place });
+    });
+    const saved = localStorage.getItem(KEY);
+    if (saved === 'yes') start();
+    if (!saved) box.hidden = false;
+    box.querySelectorAll<HTMLElement>('[data-choice]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const before = localStorage.getItem(KEY);
+        localStorage.setItem(KEY, b.dataset.choice!);
+        box.hidden = true;
+        if (b.dataset.choice === 'yes') start();
+        else if (before === 'yes') {
+          document.cookie.split('; ').forEach((c) => {
+            const name = c.split('=')[0]!;
+            if (name.startsWith('_ga')) ['', `; domain=${location.hostname}`, `; domain=.${location.hostname.split('.').slice(-2).join('.')}`].forEach((d) => (document.cookie = `${name}=; max-age=0; path=/${d}`));
+          });
+          location.reload();
+        }
+      }),
+    );
+    document.querySelector('[data-consent]')?.addEventListener('click', () => {
+      box.hidden = false;
+      box.querySelector('button')?.focus();
+    });
+  }
+</script>
+<style>
+  .consent { position: fixed; inset: auto 0 0; z-index: 30; display: grid; gap: 1rem; padding: 1.25rem var(--gutter); background: var(--ivory); border-top: 1px solid var(--beige); }
+  .consent[hidden] { display: none; }
+  p { max-width: 44rem; }
+  div { display: flex; gap: 0.75rem; }
+  button { font: 500 1rem/1.25 var(--sans); border: 0; cursor: pointer; }
+  @media (min-width: 62rem) { .consent { grid-template-columns: 1fr auto; align-items: center; } }
+</style>

@@ -1,0 +1,6 @@
+---
+import Journal from '~/views/Journal.astro';
+import { journalPaths } from '~/lib/journal';
+export const getStaticPaths = () => journalPaths('en');
+---
+<Journal lang="en" post={Astro.props.post} />
