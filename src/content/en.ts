@@ -133,6 +133,7 @@ export const en: Content = {
     stairs: 'All four rooms at Le Sed’ are on the first floor and can only be reached by stairs. There is no lift, so the house may not suit anyone who finds steps difficult.',
     amenitiesTitle: 'In the room',
     amenitiesMore: 'You will also find',
+    moreGuests: 'Three or four of you? For now, the online listings only accept two guests. Please call us before booking:',
     platformNote: 'For the number of guests allowed and the conditions, see the booking platform.',
     around: 'Around Le Sed’',
     aroundText: 'The Old Bridge is two minutes away on foot, the Henri IV castle four.',
@@ -183,7 +184,7 @@ export const en: Content = {
     baron: {
       meta: {
         title: 'Baron, a family room in Nérac – Le Sed’',
-        description: 'The family room at Le Sed’, in old Nérac: 24 m², a double bed, a bunk bed and a private bathroom. Free public parking one minute away on foot.',
+        description: 'The family room at Le Sed’, in old Nérac: 24 m², up to four guests, a double bed and a bunk bed. Free public parking one minute away on foot.',
       },
       h1: 'Baron, the family room in Nérac',
       short: 'Family room, street side',
@@ -191,7 +192,7 @@ export const en: Content = {
       teaser: 'A double bed, a bunk bed and three windows with green shutters.',
       text: [
         'Baron is the family room at Le Sed’. A wooden double bed and a bunk bed share a room lit by three street-side windows.',
-        'It is also the largest of the four, at 24 m², and its private bathroom has a bath. Before booking, please check on the platform how many people the room sleeps and the conditions for children.',
+        'It is also the largest of the four, at 24 m², and its private bathroom has a bath. It sleeps up to four people.',
       ],
     },
   },

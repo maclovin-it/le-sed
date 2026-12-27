@@ -131,6 +131,7 @@ export const fr = {
     stairs: 'Les quatre chambres du Sed’ sont situées au premier étage, accessible uniquement par un escalier. L’établissement ne dispose pas d’ascenseur et peut ne pas convenir aux personnes ayant des difficultés à monter les marches.',
     amenitiesTitle: 'Dans la chambre',
     amenitiesMore: 'Et aussi',
+    moreGuests: 'Vous êtes trois ou quatre ? Les annonces en ligne se limitent pour l’instant à deux voyageurs. Appelez-nous avant de réserver :',
     platformNote: 'Nombre de voyageurs admis et conditions : voir la plateforme de réservation.',
     around: 'Autour du Sed’',
     aroundText: 'Le Vieux Pont est à deux minutes à pied, le château Henri IV à quatre.',
@@ -181,7 +182,7 @@ export const fr = {
     baron: {
       meta: {
         title: 'Chambre familiale Baron à Nérac – Le Sed’',
-        description: 'La chambre familiale du Sed’, dans le vieux Nérac : 24 m², un lit double, un lit superposé et une salle de bains privative. Parking public gratuit à une minute.',
+        description: 'La chambre familiale du Sed’, dans le vieux Nérac : 24 m², jusqu’à quatre personnes, un lit double et un lit superposé. Parking public gratuit à une minute.',
       },
       h1: 'Chambre familiale Baron à Nérac',
       short: 'Chambre familiale côté rue',
@@ -189,7 +190,7 @@ export const fr = {
       teaser: 'Un lit double, un lit superposé et trois fenêtres aux volets verts.',
       text: [
         'Baron est la chambre familiale du Sed’. Un lit double en bois et un lit superposé partagent une pièce éclairée par trois fenêtres côté rue.',
-        'C’est aussi la plus grande des quatre, avec 24 m² et une salle de bains privative avec baignoire. Avant de réserver, vérifiez sur la plateforme le nombre de personnes admis et les conditions pour les enfants.',
+        'C’est aussi la plus grande des quatre, avec 24 m² et une salle de bains privative avec baignoire. Elle accueille jusqu’à quatre personnes.',
       ],
     },
   },

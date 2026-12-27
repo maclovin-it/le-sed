@@ -4,6 +4,7 @@ import BookingPicker from '~/components/BookingPicker.astro';
 import Icon from '~/components/Icon.astro';
 import RoomTile from '~/components/RoomTile.astro';
 import { content } from '~/content';
+import { property } from '~/data/property';
 import { getRoom, rooms, type RoomSlug } from '~/data/rooms';
 import { url, type Lang } from '~/lib/i18n';
 import { roomAmenities, roomFeatures } from '~/lib/roomFeatures';
@@ -13,6 +14,8 @@ const t = c.room;
 const room = getRoom(slug);
 const copy = t[slug];
 const amenities = roomAmenities(room, lang);
+const { phone } = property;
+const more = (room.capacity.value ?? 0) > room.platformMax; // Les annonces acceptent moins de monde que la chambre.
 const hidden = ['wifi']; // déjà parmi les équipements
 ---
 <div class="wrap">
@@ -26,7 +29,7 @@ const hidden = ['wifi']; // déjà parmi les équipements
     <div class="side">
       <h2>{t.features}</h2>
       <dl>{roomFeatures(room, lang).filter((f) => !hidden.includes(f.key)).map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
-      <p class="caption">{t.platformNote}</p>
+      {!room.capacity.value && <p class="caption">{t.platformNote}</p>}
     </div>
   </div>
   <section class="amenities">
@@ -38,7 +41,10 @@ const hidden = ['wifi']; // déjà parmi les équipements
   </section>
   <section class="dates" id="dates">
     <h2>{t.bookTitle.replace('%', room.name)}</h2>
-    <BookingPicker lang={lang} room={slug} />
+    <div>
+      {more && <p class="more-guests">{t.moreGuests} <a href={`tel:${phone.e164}`} data-event="clic_telephone">{lang === 'fr' ? phone.fr : phone.intl}</a></p>}
+      <BookingPicker lang={lang} room={slug} />
+    </div>
   </section>
   <section class="around">
     <h2>{t.around}</h2>
@@ -66,6 +72,8 @@ const hidden = ['wifi']; // déjà parmi les équipements
   .main li { display: flex; align-items: center; gap: 0.75rem; line-height: 1.3; font-weight: 500; }
   .more { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; margin-top: 0.5rem; }
   .dates { display: grid; gap: 1.5rem 4rem; padding: clamp(1.5rem, 4vw, 3rem); margin-bottom: clamp(3rem, 6vw, 5rem); background: #efe8da; }
+  .more-guests { max-width: 34rem; margin-bottom: 1.5rem; }
+  .more-guests a { white-space: nowrap; }
   .dates h2 { font-size: clamp(1.9rem, 2.8vw, 2.5rem); }
   dl div { display: flex; justify-content: space-between; gap: 1.5rem; padding-block: 0.8rem; border-top: 1px solid var(--beige); }
   dl div:last-child { border-bottom: 1px solid var(--beige); }

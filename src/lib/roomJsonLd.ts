@@ -14,6 +14,7 @@ export const roomJsonLd = (room: Room, lang: Lang, canonical: string | null) => 
     description: c.room[room.slug].meta.description,
     ...(canonical && { url: canonical }),
     ...(room.surface.value && { floorSize: { '@type': 'QuantitativeValue', value: room.surface.value, unitCode: 'MTK' } }),
+    ...(room.capacity.value && { occupancy: { '@type': 'QuantitativeValue', maxValue: room.capacity.value, unitCode: 'C62' } }),
     ...(property.stairsOnly.value && { floorLevel: '1' }),
     ...(room.amenities.value && {
       amenityFeature: room.amenities.value.map((a) => ({ '@type': 'LocationFeatureSpecification', name: c.amenities[a], value: true })),

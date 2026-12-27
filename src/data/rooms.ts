@@ -26,6 +26,7 @@ export interface Room {
   bedSize: Fact<string>;
   /**
    * Voyageurs acceptés par Booking et Airbnb pour cette chambre. Borne la recherche, n'est pas publié comme une capacité.
+   * Inférieur à `capacity` : la fiche invite à appeler. À relever ici dès que les annonces changent.
    */
   platformMax: number;
   bathroom: Fact<Bathroom>;
@@ -95,6 +96,7 @@ export const rooms: Room[] = [
     bathroom: fact('bath', 'source-publique', 'Booking, « Chambre Familiale avec Baignoire »'),
     amenities: amenities('1578844805'),
     ...todo,
+    capacity: fact(4, 'proprietaire', 'Message du 27/12/2026'),
   },
 ];
 

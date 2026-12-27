@@ -98,6 +98,10 @@ for (const [slug, m2] of [['lys', 18], ['gueyze', 18], ['padere', 18], ['baron',
     if (room?.floorSize?.value !== m2) fail(p, 'surface absente du JSON-LD');
   }
 }
+for (const [p, n, call] of [['chambres/baron', '4 personnes', 'Vous êtes trois ou quatre'], ['en/rooms/baron', '4 ', 'Three or four of you']]) {
+  const t = await text(`${p}/index.html`);
+  if (!t.includes(n) || !t.includes(call)) fail(p, 'capacité de Baron ou invitation à appeler absente');
+}
 for (const p of ['reserver', 'en/book', 'informations-pratiques', 'en/practical-information', 'bienvenue', 'en/welcome', '.']) if (!/escalier|stairs/.test(await text(`${p}/index.html`))) fail(p, 'escalier non signalé');
 for (const page of pages) if (/quelques mètres|few metres/.test(await text(page))) fail(page, 'ancienne formule du parking');
 const eat = { 'carnet/petit-dejeuner': ['13 avenue Mondenard', '24 cours Romas'], 'carnet/restaurants': ['7 rue Séderie', '7 rue Henri IV', '7 avenue Mondenard', '4 rue du Prieuré'] };
