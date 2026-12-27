@@ -7,12 +7,13 @@ export type Platform = 'booking' | 'airbnb';
  * Point unique à modifier si une annonce change d'adresse.
  * Paramètres de dates testés dans un navigateur le 27/12/2026.
  *
- * Lien général Airbnb : l'annonce est unique et propose « Choisissez votre chambre » avec les quatre chambres.
- * Son numéro est aussi celui de Gueyze, mais `/rooms/<id>` seul ouvre bien le choix complet (vérifié le 27/12/2026).
+ * `general` : la plateforme a une page pour toute la maison. Airbnb n'en a pas : chaque chambre y a sa propre annonce,
+ * et aucune ne doit être présentée comme celle du Sed’. Sans chambre choisie, aucun lien Airbnb n'est donc proposé.
  */
-export const bookingLinks: Record<Platform, { label: string; url: Record<Lang, string> }> = {
+export const bookingLinks: Record<Platform, { label: string; general: boolean; url: Record<Lang, string> }> = {
   booking: {
     label: 'Booking.com',
+    general: true,
     url: {
       fr: 'https://www.booking.com/hotel/fr/le-sed.fr.html',
       en: 'https://www.booking.com/hotel/fr/le-sed.en-gb.html',
@@ -20,10 +21,8 @@ export const bookingLinks: Record<Platform, { label: string; url: Record<Lang, s
   },
   airbnb: {
     label: 'Airbnb',
-    url: {
-      fr: 'https://www.airbnb.fr/rooms/1648696592475284530',
-      en: 'https://www.airbnb.com/rooms/1648696592475284530',
-    },
+    general: false,
+    url: { fr: 'https://www.airbnb.fr/rooms/', en: 'https://www.airbnb.com/rooms/' },
   },
 };
 
@@ -40,7 +39,7 @@ export const roomIds: Record<RoomSlug, Record<Platform, string | null>> = {
 
 /**
  * Noms des paramètres attendus par chaque plateforme. `extra` complète une recherche avec dates.
- * Airbnb ne réserve qu'une chambre à la fois : pas de paramètre `rooms`, la recherche porte sur les voyageurs d'une chambre.
+ * Airbnb ne réserve qu'une chambre à la fois : pas de paramètre `rooms`, les liens Airbnb visent toujours une chambre précise.
  */
 export const stayParams: Record<Platform, { arrival: string; departure: string; guests: string; rooms?: string; extra: Record<string, string> }> = {
   booking: { arrival: 'checkin', departure: 'checkout', guests: 'group_adults', rooms: 'no_rooms', extra: { group_children: '0' } },

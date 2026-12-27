@@ -34,7 +34,7 @@ const phoneLabel = lang === 'fr' ? phone.fr : phone.intl;
     <nav aria-label={t.footerBook}>
       <ul>
         <li><a href={url('book', lang)}>{t.nav.book}</a></li>
-        {Object.entries(bookingLinks).map(([id, p]) => (
+        {Object.entries(bookingLinks).filter(([, p]) => p.general).map(([id, p]) => (
           <li><a href={p.url[lang]} target="_blank" rel="noopener" data-event={`clic_${id}`} data-platform={id}>{p.label}<span class="sr-only"> ({t.newTab})</span></a></li>
         ))}
       </ul>

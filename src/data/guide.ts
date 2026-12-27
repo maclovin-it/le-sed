@@ -103,7 +103,7 @@ const all: Place[] = [
     category: { fr: 'Restaurant gastronomique', en: 'Fine dining' },
     text: {
       fr: 'Pour une occasion particulière ou simplement le plaisir d’une belle table, Monsieur Guss propose une cuisine française contemporaine. Une adresse gastronomique pour prolonger votre découverte de Nérac autour d’un dîner.',
-      en: 'For a special occasion, or simply the pleasure of a good table, Monsieur Guss serves contemporary French cooking. A fine-dining address to round off a day in Nérac.',
+      en: 'For a special occasion, or simply the pleasure of a good table, Monsieur Guss serves contemporary French cooking. A fine-dining restaurant to round off a day in Nérac.',
     },
     tip: { fr: 'Ouvert le soir seulement, d’après son site.', en: 'Evenings only, according to its website.' },
     address: same('7 avenue Mondenard'),
@@ -118,7 +118,7 @@ const all: Place[] = [
     category: { fr: 'Cuisine d’inspiration méditerranéenne', en: 'Mediterranean-inspired cooking' },
     text: {
       fr: 'Au bord de la Baïse, Ozé associe cuisine, convivialité et créativité. Le lieu propose une restauration d’inspiration méditerranéenne et des expériences autour de la céramique. Une adresse originale à découvrir pendant votre séjour à Nérac.',
-      en: 'Beside the Baïse, Ozé brings together food, good company and creativity, with Mediterranean-inspired cooking and ceramics activities. An unusual address to discover during your stay in Nérac.',
+      en: 'Beside the Baïse, Ozé brings together food, good company and creativity, with Mediterranean-inspired cooking and ceramics activities. An unusual place to discover during your stay in Nérac.',
     },
     tip: { fr: 'Restauration et ateliers varient selon la saison : renseignez-vous avant d’y aller.', en: 'Meals and workshops vary with the season, so check before you go.' },
     address: same('4 rue du Prieuré'),

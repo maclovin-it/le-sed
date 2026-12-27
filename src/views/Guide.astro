@@ -20,8 +20,8 @@ const photos: Partial<Record<Theme, { id: PhotoId; pos: string }>> = {
   <p class="lead">{t.intro}</p>
   <Share lang={lang} title={t.title} event="partage_carnet" />
 </div>
-<nav aria-label={t.themesNav}>
-  <ul class="wrap">{activeThemes.map((id) => <li><a href={`#${id}`}>{t.themes[id].title}</a></li>)}</ul>
+<nav class="themes" aria-label={t.themesNav}>
+  <ul class="wrap"><li><a href="#carte">{t.toMap}</a></li>{activeThemes.map((id) => <li><a href={`#${id}`}>{t.themes[id].short}</a></li>)}</ul>
 </nav>
 <div class="wrap opening"><GuideMap lang={lang} /></div>
 <section class="wrap ideas">
@@ -50,12 +50,26 @@ const photos: Partial<Record<Theme, { id: PhotoId; pos: string }>> = {
   <p>{t.more} <a href={url('nerac', lang)}>{t.moreCta}</a>.</p>
 </div>
 <BookingBand lang={lang} />
+<script>
+  // Signale la catégorie en cours et la garde visible dans le menu, sur mobile.
+  const nav = document.querySelector<HTMLElement>('.themes')!;
+  const list = nav.querySelector('ul')!;
+  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+  const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+    const link = links.find((a) => a.hash === `#${e.target.id}`)!;
+    if (!e.isIntersecting) return link.removeAttribute('aria-current');
+    link.setAttribute('aria-current', 'location');
+    list.scrollLeft = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2;
+  }), { rootMargin: '-35% 0px -64%' });
+  links.forEach((a) => seen.observe(document.getElementById(a.hash.slice(1))!));
+</script>
 <style>
   .page-head { padding-bottom: 1.75rem; }
   nav { position: sticky; top: var(--stick); z-index: 10; background: var(--ivory); border-block: 1px solid var(--beige); --stick: 5.25rem; }
   nav ul { display: flex; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; position: relative; }
   nav a { display: block; padding-block: 0.85rem; white-space: nowrap; font-weight: 500; text-decoration: none; }
   nav a:hover { text-decoration: underline; text-decoration-color: var(--clay); text-decoration-thickness: 2px; text-underline-offset: 0.4em; }
+  nav a[aria-current] { color: var(--clay-text); text-decoration: underline; text-decoration-color: var(--clay); text-decoration-thickness: 2px; text-underline-offset: 0.4em; }
   nav a:focus-visible { outline-offset: -3px; }
   .opening { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
   .ideas { padding-top: clamp(3rem, 6vw, 5rem); display: grid; gap: 1.25rem 4rem; }

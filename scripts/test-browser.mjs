@@ -1,10 +1,11 @@
 // Tests dans un vrai navigateur (Chrome installé sur la machine) sur le contenu de dist/.
 // npm run build && npm run test:browser
+// BROWSER=webkit ou BROWSER=firefox : moteurs de Safari et de Firefox, après « npx playwright-core install webkit firefox ».
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
-import { chromium } from 'playwright-core';
+import * as playwright from 'playwright-core';
 
 const DIST = process.env.DIST ?? 'dist';
 // Mêmes en-têtes qu'en ligne : la politique de sécurité est donc testée elle aussi.
@@ -21,7 +22,9 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const B = `http://127.0.0.1:${server.address().port}`;
 const urls = (await readdir(DIST, { recursive: true })).filter((f) => f.endsWith('index.html')).map((f) => `/${f.slice(0, -10)}`).concat('/nexiste-pas/');
-const browser = await chromium.launch({ channel: 'chrome' });
+const engine = process.env.BROWSER ?? 'chromium';
+const browser = await playwright[engine].launch(engine === 'chromium' ? { channel: 'chrome' } : {});
+const isMobile = engine === 'firefox' ? undefined : true; // Firefox ne sait pas simuler un téléphone, seulement sa taille d'écran.
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 // PART=1,3 ne lance que ces parties : elles sont indépendantes et peuvent tourner en parallèle.
@@ -64,21 +67,39 @@ if (run(2)) await pool(urls.flatMap((u) => [390, 1440].map((w) => [u, w])), 4, a
   await p.close();
 });
 
+// 2 bis. Stabilité (CLS) au chargement, sur mobile et ordinateur. Chromium seulement : les autres moteurs ne la mesurent pas.
+if (run(2) && engine === 'chromium') await pool(urls.flatMap((u) => [390, 1440].map((w) => [u, w])), 4, async ([u, width]) => {
+  const p = await browser.newPage({ viewport: { width, height: 844 } });
+  await p.addInitScript(() => { window.cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+  await p.goto(B + u, { waitUntil: 'networkidle' });
+  const cls = await p.evaluate(() => window.cls);
+  check('stabilité', cls < 0.05, `${u} ${width}px : ${cls.toFixed(3)}`);
+  await p.close();
+});
+
 // 3. Module de réservation.
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const ids = { lys: ['1578844802', '1634193365332746147'], gueyze: ['1578844804', '1648696592475284530'], padere: ['1578844803', '1634250508044972663'], baron: ['1578844805', '1707472276142484455'] };
 const [from, to] = [day(20), day(23)];
-const link = (p, platform) => p.locator(`main form a[data-platform=${platform}]`).first().getAttribute('href').then((h) => new URL(h));
+const anchor = (p, platform) => p.locator(`main form a[data-platform=${platform}]`).first();
+const link = (p, platform) => anchor(p, platform).getAttribute('href').then((h) => new URL(h));
 const fill = async (p, a, d, g) => { await p.fill('main [name=arrival]', a); await p.fill('main [name=departure]', d); if (g) await p.selectOption('main [name=guests]', g); };
-/** `stay` : [arrivée, départ, voyageurs, chambres]. Airbnb reçoit les voyageurs d'une seule chambre. */
+/** `stay` : [arrivée, départ, voyageurs, chambres]. Sans chambre choisie, aucun lien Airbnb : la plateforme n'a pas d'annonce générale. */
 const verify = async (p, label, slug, stay) => {
-  const [bk, ab] = [await link(p, 'booking'), await link(p, 'airbnb')];
+  const bk = await link(p, 'booking');
   check(`${label} Booking chambre`, bk.hash === (slug ? `#room_${ids[slug][0]}` : ''), bk.href);
-  check(`${label} Airbnb chambre`, slug ? ab.pathname === `/rooms/${ids[slug][1]}/room-details` && ab.searchParams.get('room_id') === ids[slug][1] : /^\/rooms\/\d+$/.test(ab.pathname), ab.href);
   const got = (u, keys) => keys.map((k) => u.searchParams.get(k)).join();
   const [a, d, g, n] = stay ?? [null, null, null, null];
   check(`${label} Booking dates`, got(bk, ['checkin', 'checkout', 'group_adults', 'no_rooms']) === [a, d, g, stay ? (n ?? '1') : null].join(), bk.href);
-  check(`${label} Airbnb dates`, got(ab, ['check_in', 'check_out', 'adults']) === [a, d, stay ? String(Math.ceil(g / (n ?? 1))) : null].join(), ab.href);
+  if (!slug) {
+    const at = anchor(p, 'airbnb');
+    check(`${label} pas d'annonce Airbnb générale`, (await at.count()) === 0 || !(await at.isVisible()));
+    check(`${label} Airbnb expliqué`, await p.locator('main .group').first().isVisible());
+    return;
+  }
+  const ab = await link(p, 'airbnb');
+  check(`${label} Airbnb chambre`, ab.pathname === `/rooms/${ids[slug][1]}/room-details` && ab.searchParams.get('room_id') === ids[slug][1] && await anchor(p, 'airbnb').isVisible(), ab.href);
+  check(`${label} Airbnb dates`, got(ab, ['check_in', 'check_out', 'adults']) === [a, d, g].join(), ab.href);
 };
 /** Clic sur un lien de plateforme, sans quitter la page : dit si la navigation aurait eu lieu. */
 const wouldOpen = (p) => p.evaluate(() => new Promise((ok) => {
@@ -108,17 +129,21 @@ if (run(3)) await pool([['fr', '/chambres/', '/reserver/'], ['en', '/en/rooms/',
   // Groupes : nombre de chambres proposé, modifiable, puis retiré quand une chambre est choisie.
   check(`${lang} chambres masquées à deux`, !(await p.locator('main .count').isVisible()));
   for (const [g, n] of [['3', '2'], ['4', '2'], ['5', '3'], ['8', '4']]) { await p.selectOption('main [name=guests]', g); await verify(p, `${lang} groupe de ${g}`, null, [from, to, g, n]); }
-  check(`${lang} conseil groupe`, await p.locator('main .group').isVisible());
   await p.selectOption('main [name=guests]', '4'); await p.selectOption('main [name=count]', '1');
   await verify(p, `${lang} groupe dans une chambre`, null, [from, to, '4', '1']);
   for (const slug of ['gueyze', 'baron']) {
     await p.selectOption('main [name=room]', slug);
     await verify(p, `${lang} réserver ${slug}`, slug, [from, to, '2']);
     check(`${lang} ${slug} limite`, (await options(p)) === 2 && !(await p.locator('main .count').isVisible()));
+    check(`${lang} ${slug} appel à trois ou quatre`, (await p.locator('main [data-more=baron]').isVisible()) === (slug === 'baron'));
   }
   await p.selectOption('main [name=room]', '');
   await verify(p, `${lang} retour à toutes`, null, [from, to, '2']);
   check(`${lang} huit voyageurs`, (await options(p)) === 8);
+  // Bandeau de fin de page : même règle, sans choix de chambre.
+  await p.goto(`${B}${lang === 'fr' ? '/' : '/en/'}`); await verify(p, `${lang} accueil`, null);
+  check(`${lang} pied de page sans annonce Airbnb`, (await p.locator('a[href*="airbnb"]').count()) === 0);
+  await p.goto(B + bookUrl); await fill(p, from, to, '2');
   // Dates à corriger : message, champ désigné, et le lien n'ouvre pas une annonce sans dates.
   const wrong = async (name, field) => {
     await verify(p, `${lang} ${name}`, null);
@@ -140,7 +165,7 @@ if (run(3)) await pool([['fr', '/chambres/', '/reserver/'], ['en', '/en/rooms/',
 if (run(4)) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 850 } });
   await p.goto(`${B}/chambres/lys/`);
-  await p.keyboard.press('Tab');
+  await p.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab'); // Réglage d'origine de Safari : Option + Tab pour atteindre les liens.
   check('lien d’évitement', await p.evaluate(() => document.activeElement.className.includes('skip')));
   await p.focus('[data-photo="1"]'); await p.keyboard.press('Enter');
   const caption = p.locator('dialog figcaption');
@@ -154,12 +179,13 @@ if (run(4)) {
   }
   await p.goto(`${B}/`); await p.click('header nav a[href="/carnet/"]'); check('menu Carnet', p.url() === `${B}/carnet/`);
   await p.click('nav a[href="#river"]'); await p.waitForTimeout(400);
+  check('catégorie en cours signalée', (await p.locator('nav.themes a[aria-current]').getAttribute('href')) === '#river');
   const top = await p.locator('#river h2').evaluate((e) => e.getBoundingClientRect().top);
   const nav = await p.locator('main nav:has(a[href="#river"])').evaluate((e) => e.getBoundingClientRect().bottom);
   check('ancre du Carnet sous le menu', top >= nav && top < 700, `${top} / ${nav}`);
   await p.close();
 
-  const m = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const m = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile, hasTouch: true });
   await m.goto(`${B}/`);
   const bar = () => m.locator('.bar').evaluate((e) => getComputedStyle(e).visibility === 'visible');
   await m.waitForTimeout(400); check('barre masquée près des boutons', !(await bar()));
@@ -173,6 +199,15 @@ if (run(4)) {
   check('boutons dans le premier écran mobile', await m.evaluate(() => document.querySelector('.hero .actions').getBoundingClientRect().bottom < innerHeight));
   await m.goto(`${B}/reserver/`);
   check('« Toutes les chambres » lisible', await m.locator('main [name=room]').evaluate((e) => { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(e).font; const st = getComputedStyle(e); return c.measureText(e.selectedOptions[0].text).width <= e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); }));
+  await m.goto(`${B}/carnet/`);
+  for (const id of ['beyond', 'carte', 'table']) {
+    await m.locator(`nav.themes a[href="#${id}"]`).tap(); await m.waitForTimeout(500);
+    const r = await m.evaluate((x) => {
+      const nav = document.querySelector('nav.themes'), a = nav.querySelector('[aria-current]')?.getBoundingClientRect();
+      return { title: document.querySelector(`#${x} h2`).getBoundingClientRect().top - nav.getBoundingClientRect().bottom, seen: !!a && a.left >= 0 && a.right <= innerWidth, is: nav.querySelector('[aria-current]')?.hash };
+    }, id);
+    check(`menu du Carnet mobile ${id}`, r.title >= 0 && r.title < 200 && r.seen && r.is === `#${id}`, JSON.stringify(r));
+  }
   await m.goto(`${B}/carnet/restaurants/`);
   check('bouton Appeler sur mobile', await m.locator('#escadron-volant .call .tap').isVisible() && !(await m.locator('#escadron-volant .number').isVisible()));
   await m.close();
@@ -188,6 +223,7 @@ if (run(5)) await pool([['fr', '/carnet/', '/bienvenue/', '/carnet/nerac-en-une-
   const card = (id) => p.locator(`li#${id}`);
   const expected = { monteil: /^350\sm · 6\smin/, 'caverne-de-mel': /^420\sm · 7\smin/, 'escadron-volant': /^280\sm · 5\smin/, 'monsieur-guss': /^320\sm · 5\smin/, oze: /^250\sm · 4\smin/, 'moulin-des-tours': /^7[.,]8\skm · 16\smin/, vianne: /^9[.,]4\skm · 15\smin/, mezin: /^14\skm · 22\smin/, buzet: /^18\skm · 24\smin/ };
   for (const [id, re] of Object.entries(expected)) { const t = await card(id).locator('.time').innerText(); check(`${lang} distance ${id}`, re.test(t), t); }
+  for (const [id, re] of [['monteil', /^750\sm · 4\smin (en voiture|by car)$/], ['chateau', /^650\sm · 4\smin/]]) { const t = await card(id).locator('.time + .soft').innerText(); check(`${lang} voiture ${id}`, re.test(t), t); }
   const rives = card('rives-du-petit-nerac');
   check(`${lang} pizzeria sur place`, /^(Sur place|On site)$/.test(await rives.locator('.time').innerText()) && (await rives.locator('.go').count()) === 0);
   check(`${lang} pizzeria en premier`, (await p.locator('#table .places > li').first().getAttribute('id')) === 'rives-du-petit-nerac');
@@ -202,12 +238,38 @@ if (run(5)) await pool([['fr', '/carnet/', '/bienvenue/', '/carnet/nerac-en-une-
   check(`${lang} repères en ville`, (await pins.count()) === 11, String(await pins.count()));
   await p.locator('.pin[data-pin=oze]').focus(); await p.keyboard.press('Enter');
   check(`${lang} repère au clavier`, await p.locator('[data-card=oze]').isVisible() && (await p.locator('.pin[aria-current]').count()) === 1);
+  check(`${lang} trajet en voiture sur la carte`, /en voiture|by car/.test(await p.locator('[data-card=oze]').innerText()));
   await p.click('[data-filter=table]');
   check(`${lang} filtre`, (await pins.count()) === 7 && !(await p.locator('[data-card=oze]').isVisible()), String(await pins.count()));
   await p.click('[data-sheet=albret]');
   check(`${lang} carte de l’Albret`, (await pins.count()) === 4);
   await p.click('.pin[data-pin=vianne]');
   check(`${lang} itinéraire depuis la carte`, (await p.locator('[data-card=vianne] .go').getAttribute('href')).includes('travelmode=driving'));
+  await p.click('.legend [data-row=mezin]');
+  check(`${lang} légende`, await p.locator('[data-card=mezin]').isVisible() && (await p.locator('.legend li:not([hidden])').count()) === 4);
+  // Cadrage : chaque repère et chaque nom entièrement visibles, sur les deux cartes, sans défilement.
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 800 });
+    for (const sheet of ['town', 'albret']) {
+      await p.click(`[data-sheet=${sheet}]`);
+      const out = await p.evaluate(() => {
+        const f = document.querySelector('.carte .view:not([hidden]) .frame'), b = f.getBoundingClientRect();
+        const bad = [...f.querySelectorAll('.pin:not([hidden]), .town, .sed, .sed b, .park')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom; });
+        const pins = [...f.querySelectorAll('.pin:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+        const near = Math.min(...pins.flatMap(([x, y], i) => pins.slice(i + 1).map(([u, v]) => Math.hypot(x - u, y - v))));
+        return { bad: bad.map((e) => e.dataset.pin ?? e.textContent), near: Math.round(near) };
+      });
+      if (sheet === 'town') out.bad.push(...await p.evaluate(() => [...document.querySelectorAll('[data-view=town] .pin')].filter((e) => {
+        // Nom affiché près du repère choisi : assez de place du côté où il s'ouvre.
+        e.setAttribute('aria-current', 'true');
+        const b = e.closest('.frame').getBoundingClientRect(), r = e.getBoundingClientRect(), st = getComputedStyle(e, '::after');
+        const need = parseFloat(st.width) + (st.boxSizing === 'border-box' ? 0 : parseFloat(st.paddingLeft) * 2) + 5;
+        e.removeAttribute('aria-current');
+        return need > (e.classList.contains('west') ? r.left - b.left : b.right - r.right);
+      }).map((e) => `nom ${e.dataset.pin}`)));
+      check(`${lang} carte ${sheet} ${width}px`, !out.bad.length && out.near >= 24, JSON.stringify(out));
+    }
+  }
   // Partage et livret
   for (const u of [guide, welcome]) {
     await p.goto(B + u); await p.click('.share [data-do=copy]'); await p.locator('.share [role=status]:not(:empty)').waitFor({ timeout: 3000 }).catch(() => {});
@@ -229,6 +291,7 @@ if (run(6)) {
   const p = await ctx.newPage();
   await p.goto(`${B}/chambres/gueyze/`);
   await verify(p, 'sans JS', 'gueyze');
+  await p.goto(`${B}/reserver/`); await verify(p, 'sans JS réserver', null);
   check('champs masqués sans JS', !(await p.locator('main .fields').isVisible()));
   await p.goto(`${B}/carnet/`);
   check('carte sans JS : les deux fonds, repères vers les fiches', (await p.locator('.carte .view').count()) === 2 && (await p.locator('.pin[data-pin=monteil]').getAttribute('href')) === '#monteil' && !(await p.locator('.share').first().isVisible()));

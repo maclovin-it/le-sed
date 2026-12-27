@@ -12,7 +12,7 @@ const c = content[lang].common;
 const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
 const sources = {
   booking: { label: bookingLinks.booking.label, url: bookingLinks.booking.url[lang] },
-  airbnb: { label: bookingLinks.airbnb.label, url: bookingLinks.airbnb.url[lang] },
+  airbnb: { label: bookingLinks.airbnb.label, url: null },
   google: { label: 'Google', url: property.mapsUrl },
 };
 const checked = new Date(ratingsChecked).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
@@ -25,7 +25,7 @@ const quote = (s: string) => (lang === 'fr' ? `«\u00a0${s.replace(/ ([!?;:])/g,
       {ratings.map((r) => (
         <li>
           <strong>{r.value.toLocaleString(locale)}<small>/{scale[r.source]}</small></strong>
-          <span><a href={sources[r.source].url} target="_blank" rel="noopener">{sources[r.source].label}<span class="sr-only"> ({c.newTab})</span></a>{r.count} {t.count}</span>
+          <span>{sources[r.source].url ? <a href={sources[r.source].url} target="_blank" rel="noopener">{sources[r.source].label}<span class="sr-only"> ({c.newTab})</span></a> : <b>{sources[r.source].label}</b>}{r.count} {t.count}</span>
         </li>
       ))}
     </ul>
@@ -66,7 +66,7 @@ const quote = (s: string) => (lang === 'fr' ? `«\u00a0${s.replace(/ ([!?;:])/g,
   .ratings li { display: flex; align-items: center; gap: 0.7rem; line-height: 1.3; font-size: 0.9375rem; }
   .ratings strong { font: 600 2.4rem/1 var(--serif); font-variant-numeric: lining-nums; }
   .ratings small { font: 500 1rem/1 var(--sans); }
-  .ratings a { display: block; font-weight: 500; }
+  .ratings :is(a, b) { display: block; font-weight: 500; }
   /* relative : retient les textes .sr-only (position absolue), qui élargissaient la page hors défilement. */
   .band { position: relative; overflow-x: auto; scrollbar-width: none; }
   .track, .track ul { display: flex; }

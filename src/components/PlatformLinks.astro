@@ -2,7 +2,7 @@
 import { content } from '~/content';
 import { bookingLinks, type Platform } from '~/data/bookingLinks';
 import { rooms, type RoomSlug } from '~/data/rooms';
-import type { Lang } from '~/lib/i18n';
+import { url, type Lang } from '~/lib/i18n';
 import { platformUrl } from '~/lib/platformUrl';
 
 interface Props { lang: Lang; room?: RoomSlug; inverse?: boolean; /** Joint les liens de toutes les chambres, pour le choix de la page Réserver. */ allRooms?: boolean }
@@ -10,15 +10,15 @@ const { lang, room, inverse = false, allRooms = false } = Astro.props;
 const t = content[lang].common;
 const platforms = (Object.keys(bookingLinks) as Platform[]).flatMap((id) => {
   const href = platformUrl(id, lang, room);
-  if (!href) return [];
-  const all = Object.fromEntries([[room ?? '', href], ...(allRooms ? rooms.map((r) => [r.slug, platformUrl(id, lang, r.slug)]) : [])]);
+  const all = Object.fromEntries([[room ?? '', href], ...(allRooms ? rooms.map((r) => [r.slug, platformUrl(id, lang, r.slug)]) : [])].filter(([, link]) => link));
+  if (!Object.keys(all).length) return [];
   return [{ id, href, all, label: bookingLinks[id].label }];
 });
 ---
 <ul class:list={['platforms', { inverse }]} data-cta>
   {platforms.map((p) => (
-    <li>
-      <a class="button" href={p.href} target="_blank" rel="noopener" data-event={`clic_${p.id}`} data-platform={p.id} data-label={p.label} data-room={room} data-links={JSON.stringify(p.all)}>
+    <li hidden={!p.href}>
+      <a class="button" href={p.href ?? url('rooms', lang)} target="_blank" rel="noopener" data-event={`clic_${p.id}`} data-platform={p.id} data-label={p.label} data-room={room} data-links={JSON.stringify(p.all)}>
         <span class="label">{content[lang].booking.open.replace('%', p.label)}</span><span class="sr-only"> ({t.newTab})</span>
       </a>
     </li>

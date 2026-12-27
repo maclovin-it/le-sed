@@ -6,9 +6,9 @@ interface Props { lang: Lang; title: string; event: 'partage_carnet' | 'partage_
 const { lang, title, event } = Astro.props;
 const t = content[lang].share;
 ---
-<div class="share" data-title={title} data-mesure={event} data-copied={t.copied} data-failed={t.failed} hidden>
-  <button type="button" data-do="share">{t.share}</button>
+<div class="share" data-title={title} data-mesure={event} data-copied={t.copied} data-failed={t.failed}>
   <button type="button" data-do="copy">{t.copy}</button>
+  <button type="button" data-do="share" hidden>{t.share}</button>
   <span role="status"></span>
 </div>
 <script>
@@ -18,7 +18,6 @@ const t = content[lang].share;
     const status = box.querySelector('[role=status]')!;
     const share = box.querySelector<HTMLElement>('[data-do=share]')!;
     const url = location.origin + location.pathname;
-    box.hidden = false;
     share.hidden = !navigator.share;
     share.addEventListener('click', async () => {
       try { await navigator.share({ title, url }); measure(mesure!); } catch { /* Partage annulé par la personne. */ }
@@ -31,7 +30,8 @@ const t = content[lang].share;
 </script>
 <style>
   .share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 1.5rem; font-size: 0.9375rem; }
-  .share[hidden], [hidden] { display: none; }
+  [hidden] { display: none; }
+  @media (scripting: none) { .share { display: none; } }
   button { font: 500 0.9375rem/1.25 var(--sans); color: var(--ink); background: none; border: 1px solid var(--olive); padding: 0.7rem 1.1rem; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
   button:hover { background: var(--olive); color: var(--ivory); }
 </style>

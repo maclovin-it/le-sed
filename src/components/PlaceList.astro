@@ -6,7 +6,7 @@ import type { Lang } from '~/lib/i18n';
 import { trip } from '~/lib/travel';
 import Photo from './Photo.astro';
 import PlaceActions from './PlaceActions.astro';
-interface Props { places: Place[]; lang: Lang; level?: 'h2' | 'h3'; /** Page de thème : développement, second mode de déplacement. */ full?: boolean }
+interface Props { places: Place[]; lang: Lang; level?: 'h2' | 'h3'; /** Page de thème : développement, second itinéraire. */ full?: boolean }
 const { places, lang, level: Title = 'h3', full = false } = Astro.props;
 const t = content[lang].guide;
 ---
@@ -26,7 +26,7 @@ const t = content[lang].guide;
         <div class="how">
           {way?.best === 'here' && <p class="time">{t.here}</p>}
           {way && way.best !== 'here' && way[way.best] && <p class="time">{trip(way[way.best]!, way.best, lang)}</p>}
-          {full && way?.best === 'walk' && way.drive && <p class="soft">{trip(way.drive, 'drive', lang)}</p>}
+          {way?.best === 'walk' && way.drive && <p class="soft">{trip(way.drive, 'drive', lang)}</p>}
           <p class="soft">{p.address[lang]}</p>
           <PlaceActions place={p} lang={lang} both={full} />
         </div>

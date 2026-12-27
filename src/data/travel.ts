@@ -23,7 +23,7 @@ export const parking = { lat: 44.13553, lng: 0.34166 };
 
 const checked = '2026-12-27';
 const leg = (metres: number, minutes: number): Leg => ({ metres, minutes });
-const place = (lat: number, lng: number, best: Travel['best'], walk?: Leg, drive?: Leg): Travel => ({ lat, lng, best, walk, drive, checked, status: 'verifie' });
+const place = (lat: number, lng: number, best: Travel['best'], walk?: Leg, drive?: Leg, status: Travel['status'] = 'verifie'): Travel => ({ lat, lng, best, walk, drive, checked, status });
 
 export const travel: Record<string, Travel> = {
   monteil: place(44.134737, 0.339505, 'walk', leg(346, 6), leg(751, 4)),
@@ -38,7 +38,8 @@ export const travel: Record<string, Travel> = {
   'saint-nicolas': place(44.13562, 0.340575, 'walk', leg(289, 5), leg(692, 5)),
   garenne: place(44.1327886, 0.3424724, 'walk', leg(420, 7)),
   croisiere: place(44.135312, 0.341563, 'walk', leg(138, 2)),
-  'moulin-des-tours': place(44.1699373, 0.2895773, 'drive', undefined, leg(7778, 16)),
+  // IGN : 16 min ; OpenStreetMap : 10 min. Le temps le plus long est affiché, à vérifier sur place.
+  'moulin-des-tours': place(44.1699373, 0.2895773, 'drive', undefined, leg(7778, 16), 'a-verifier'),
   vianne: place(44.196888, 0.32037, 'drive', undefined, leg(9391, 15)),
   mezin: place(44.056423, 0.257597, 'drive', undefined, leg(13558, 22)),
   buzet: place(44.255723, 0.30144, 'drive', undefined, leg(18405, 24)),

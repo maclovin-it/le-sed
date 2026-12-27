@@ -2,7 +2,7 @@
 import { content } from '~/content';
 import { property } from '~/data/property';
 import { getRoom, rooms, type RoomSlug } from '~/data/rooms';
-import type { Lang } from '~/lib/i18n';
+import { url, type Lang } from '~/lib/i18n';
 import PlatformLinks from './PlatformLinks.astro';
 
 /**
@@ -17,6 +17,7 @@ const listed = rooms.filter((r) => r.published);
 const total = listed.reduce((n, r) => n + r.platformMax, 0);
 const max = room ? getRoom(room).platformMax : total;
 const texts = { night: t.night, nights: t.nights, needArrival: t.needArrival, needDeparture: t.needDeparture, order: t.order, past: t.past, transfer: t.transfer, open: t.open, check: t.check };
+const { phone } = property;
 const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.platformMax])) };
 ---
 <form class:list={['picker', { inverse }]} data-texts={JSON.stringify(texts)} data-limits={JSON.stringify(limits)} data-room={room} data-lang={lang} novalidate>
@@ -38,7 +39,10 @@ const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.p
     )}
   </div>
   <p class="status" role="status"></p>
-  {!room && <p class="hint group" hidden>{t.group}</p>}
+  {!room && <p class="hint group">{t.group} <a href={url('rooms', lang)}>{t.pickRoom}</a></p>}
+  {chooseRoom && listed.filter((r) => (r.capacity.value ?? 0) > r.platformMax).map((r) => (
+    <p class="hint" data-more={r.slug} hidden>{content[lang].room.moreGuests} <a href={`tel:${phone.e164}`} data-event="clic_telephone">{lang === 'fr' ? phone.fr : phone.intl}</a></p>
+  ))}
   <PlatformLinks lang={lang} room={room} inverse={inverse} allRooms={chooseRoom} />
   <p class="note">{t.note}</p>
   {property.stairsOnly.value && <p class="note"><strong>{t.stairs}</strong></p>}
@@ -64,6 +68,7 @@ const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.p
     const room = get<HTMLSelectElement | null>('room'), count = get<HTMLSelectElement | null>('count');
     const status = form.querySelector<HTMLElement>('.status')!;
     const group = form.querySelector<HTMLElement>('.group');
+    const more = [...form.querySelectorAll<HTMLElement>('[data-more]')];
     const links = [...form.querySelectorAll<HTMLAnchorElement>('a[data-links]')];
     const today = iso(new Date());
     arrival.min = today;
@@ -99,7 +104,8 @@ const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.p
         count.dataset.for = guests.value;
         label.hidden = !several;
       }
-      if (group) group.hidden = !several;
+      if (group) group.hidden = Boolean(slug);
+      more.forEach((p) => (p.hidden = p.dataset.more !== slug));
       const rooms = several && count ? Math.min(Number(count.value), people) : 1;
 
       departure.min = plus(arrival.value || today, 1);
@@ -152,6 +158,7 @@ const limits = { '': total, ...Object.fromEntries(listed.map((r) => [r.slug, r.p
   .status.error { color: #8c2f1b; }
   .inverse .status.error { color: inherit; }
   .hint { margin-bottom: 0.9rem; font-size: 0.9375rem; max-width: 38rem; }
+  .hint[hidden] { display: none; }
   .full { grid-column: 1 / -1; }
   label[hidden] { display: none; }
   [aria-invalid='true'] { border: 2px solid #8c2f1b; }
